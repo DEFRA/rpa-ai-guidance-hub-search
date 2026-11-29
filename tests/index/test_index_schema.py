@@ -18,6 +18,7 @@ RELEASED_FIELDS = {
     2: "bf09b5a424f2e50e4a6dfab74c14d425fa6d6adc8f642cea47acefc03a0b815e",
     3: "bf09b5a424f2e50e4a6dfab74c14d425fa6d6adc8f642cea47acefc03a0b815e",
     4: "bf09b5a424f2e50e4a6dfab74c14d425fa6d6adc8f642cea47acefc03a0b815e",
+    5: "bf09b5a424f2e50e4a6dfab74c14d425fa6d6adc8f642cea47acefc03a0b815e",
 }
 
 
