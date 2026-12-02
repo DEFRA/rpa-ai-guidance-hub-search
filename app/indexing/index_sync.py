@@ -7,14 +7,14 @@ from app.common import cloudevents, tracing
 from app.indexing import jobs, models
 
 if TYPE_CHECKING:
-    from types_boto3_sqs import SQSClient
+    import types_boto3_sqs
 
 
 class SqsApplyDispatcher:
     """Implements `dispatch.ApplyDispatcher` with the index sync FIFO queue."""
 
     def __init__(
-        self, client: SQSClient, queue_url: str, chunk_set_bucket: str
+        self, client: types_boto3_sqs.SQSClient, queue_url: str, chunk_set_bucket: str
     ) -> None:
         self._client = client
         self._queue_url = queue_url

@@ -4,7 +4,7 @@ import asyncio
 import dataclasses
 import uuid
 
-import fastapi.testclient
+import httpx
 import pytest
 
 from app import config as app_config
@@ -73,42 +73,47 @@ def _staged_keys(s3_client, bucket):
     return {item["Key"] for item in listing} & (staged | sections)
 
 
-async def test_put_indexes_and_delete_removes_the_version(stack, tmp_path):
-    config, s3_client, sqs_client, bucket, index_builds = stack
-    app = entrypoint.create_app(app_config.IngestionMode.HTTP, config)
-    app.dependency_overrides[app_config.get_config] = lambda: config
-    app.dependency_overrides[event_queue.get_indexing_queue] = lambda: (
-        event_queue.SqsIndexingQueue(sqs_client, config.search_indexing_sqs_queue_url)
-    )
-    client = fastapi.testclient.TestClient(app)
-    s3_client.put_object(
-        Bucket=bucket, Key=guides.content_key(), Body=guides.GUIDE.read_bytes()
-    )
-    preparer = queue_consumers.indexing_queue(
-        config, sqs_client, s3_client, receive=sqs_support.QUICK_POLL
-    )
-    writer = queue_consumers.index_sync_queue(
-        config, sqs_client, s3_client, index_builds, WRITER_POLL
-    )
-
-    async with preparer, writer:
-        put = client.put(
-            PATH,
-            json={
-                "sourceType": "guide",
-                "status": "published",
-                "occurredAt": "2026-11-12T10:00:00Z",
-                "contentUrl": f"s3://{bucket}/{guides.content_key()}",
-                "versionNumber": "1.0",
-                "metadata": {"guideTitle": events.TITLE},
-            },
+class TestIndexWriterAgainstFloci:
+    async def test_put_indexes_and_delete_removes_the_version(self, stack, tmp_path):
+        config, s3_client, sqs_client, bucket, index_builds = stack
+        app = entrypoint.create_app(app_config.IngestionMode.HTTP, config)
+        app.dependency_overrides[app_config.get_config] = lambda: config
+        app.dependency_overrides[event_queue.get_indexing_queue] = lambda: (
+            event_queue.SqsIndexingQueue(
+                sqs_client, config.search_indexing_sqs_queue_url
+            )
         )
-        await _wait_until_indexed(index_builds, tmp_path, guides.VERSION_ID)
-        indexed_keys = _staged_keys(s3_client, bucket)
+        s3_client.put_object(
+            Bucket=bucket, Key=guides.content_key(), Body=guides.GUIDE.read_bytes()
+        )
+        preparer = queue_consumers.indexing_queue(
+            config, sqs_client, s3_client, receive=sqs_support.QUICK_POLL
+        )
+        writer = queue_consumers.index_sync_queue(
+            config, sqs_client, s3_client, index_builds, WRITER_POLL
+        )
+        client = httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=app), base_url="http://test"
+        )
 
-        delete = client.delete(PATH)
-        await _wait_until_indexed(index_builds, tmp_path, None)
-        await sqs_support.wait_for(lambda: not _staged_keys(s3_client, bucket))
+        async with client, preparer, writer:
+            put = await client.put(
+                PATH,
+                json={
+                    "sourceType": "guide",
+                    "status": "published",
+                    "occurredAt": "2026-11-12T10:00:00Z",
+                    "contentUrl": f"s3://{bucket}/{guides.content_key()}",
+                    "versionNumber": "1.0",
+                    "metadata": {"guideTitle": events.TITLE},
+                },
+            )
+            await _wait_until_indexed(index_builds, tmp_path, guides.VERSION_ID)
+            indexed_keys = _staged_keys(s3_client, bucket)
 
-    assert (put.status_code, delete.status_code) == (202, 202)
-    assert indexed_keys
+            delete = await client.delete(PATH)
+            await _wait_until_indexed(index_builds, tmp_path, None)
+            await sqs_support.wait_for(lambda: not _staged_keys(s3_client, bucket))
+
+        assert (put.status_code, delete.status_code) == (202, 202)
+        assert indexed_keys

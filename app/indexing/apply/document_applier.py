@@ -72,22 +72,12 @@ class DocumentApplier:
         """Idempotent: applying the same job again leaves the same entries.
 
         Skips a version older than the one indexed, so a late request can't
-        undo a newer one.
+        undo a newer one. It does that before reading the staged chunks, which a
+        removal deletes: retrying a removed version's apply succeeds, whatever
+        is left staged.
         """
         if job.strategy != self._strategy:
             msg = f"this index holds {self._strategy!r} chunks, not {job.strategy!r}"
-            raise ChunkSetMismatchError(msg)
-
-        staged = await self._chunk_sets.get(job.chunk_set_key)
-
-        if staged is None:
-            msg = f"no chunk set staged at {job.chunk_set_key}"
-            raise ChunkSetNotFoundError(msg)
-
-        header = staged.header
-
-        if not _is_jobs(staged, job):
-            msg = f"the chunk set at {job.chunk_set_key} is not the job's"
             raise ChunkSetMismatchError(msg)
 
         latest = await self._writer.latest_version(job.document_id)
@@ -101,6 +91,18 @@ class DocumentApplier:
                 latest,
             )
             return False
+
+        staged = await self._chunk_sets.get(job.chunk_set_key)
+
+        if staged is None:
+            msg = f"no chunk set staged at {job.chunk_set_key}"
+            raise ChunkSetNotFoundError(msg)
+
+        header = staged.header
+
+        if not _is_jobs(staged, job):
+            msg = f"the chunk set at {job.chunk_set_key} is not the job's"
+            raise ChunkSetMismatchError(msg)
 
         try:
             await self._writer.replace_document(header, staged.chunks)

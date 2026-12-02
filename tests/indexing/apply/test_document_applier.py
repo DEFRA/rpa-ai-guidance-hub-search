@@ -233,6 +233,15 @@ class TestStaleApplies:
 
         assert await _found(index, "holding") == []
 
+    async def test_skips_a_removed_version_without_reading_its_chunks(
+        self, applier, index
+    ):
+        await applier.remove(_remove())
+
+        assert await applier.apply(_job(_staged("Never staged."))) is False
+
+        assert await _found(index, "staged") == []
+
     async def test_removing_a_pending_version_keeps_the_indexed_one(
         self, applier, staged, index
     ):

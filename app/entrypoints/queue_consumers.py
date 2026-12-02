@@ -123,10 +123,6 @@ def index_sync_queue(
     )
 
 
-class HeldBackError(Exception):
-    """An earlier message in the batch failed, so this one waits to keep FIFO order."""
-
-
 IndexSyncMessage = message.Message[indexing_models.IndexSyncEvent]
 
 
@@ -142,27 +138,23 @@ def _written_by(
 ) -> Callable[[Sequence[IndexSyncMessage]], Awaitable[None]]:
     """A batch handler that writes the batch's jobs in one publish.
 
-    The first message that fails, and every message after it, are left to be
-    retried, so a later job is never acknowledged before an earlier one: the
-    queue's order holds. Jobs after a failed one may already be written; writing
-    them again changes nothing.
+    Only the messages that fail are left to be retried; the rest are
+    acknowledged. Their order doesn't matter: the applier refuses a version
+    older than one it has seen, or one that was removed, so a retried job can't
+    undo a later one. The queue is FIFO for its single receiver, not its order.
     """
 
     async def handle_batch(items: Sequence[IndexSyncMessage]) -> None:
-        written, failed = _to_jobs(items, chunk_set_bucket)
+        readable, failed = _to_jobs(items, chunk_set_bucket)
 
-        if written:
-            outcomes = await writer.write([job for _, job in written])
+        if readable:
+            outcomes = await writer.write([job for _, job in readable])
 
-            for position, ((item, job), outcome) in enumerate(
-                zip(written, outcomes, strict=True)
-            ):
-                if outcome is not None:
-                    later = [held for held, _ in written[position + 1 :]]
-                    failed = {item: outcome, **_held_back(later), **failed}
-                    break
-
-                _log_written(item.payload, job)
+            for (item, job), outcome in zip(readable, outcomes, strict=True):
+                if outcome is None:
+                    _log_written(item.payload, job)
+                else:
+                    failed[item] = outcome
 
         if failed:
             raise errors.BatchFailureError(failed)
@@ -177,22 +169,17 @@ def _to_jobs(
     list[tuple[IndexSyncMessage, jobs.WriteJob]],
     dict[message.Message[Any], Exception],
 ]:
-    """Each message's job, up to the first that can't be read, which fails."""
-    written: list[tuple[IndexSyncMessage, jobs.WriteJob]] = []
+    """Each message's job, and what each message that can't be read raised."""
+    readable: list[tuple[IndexSyncMessage, jobs.WriteJob]] = []
+    failed: dict[message.Message[Any], Exception] = {}
 
-    for position, item in enumerate(items):
+    for item in items:
         try:
-            written.append((item, item.payload.to_job(chunk_set_bucket)))
-        except Exception as error:  # fails this message, and holds back the rest
-            return written, {item: error} | _held_back(items[position + 1 :])
+            readable.append((item, item.payload.to_job(chunk_set_bucket)))
+        except Exception as error:  # fails only this message
+            failed[item] = error
 
-    return written, {}
-
-
-def _held_back(
-    items: Sequence[IndexSyncMessage],
-) -> dict[message.Message[Any], Exception]:
-    return {item: HeldBackError(item.message_id) for item in items}
+    return readable, failed
 
 
 def _log_written(event: indexing_models.IndexSyncEvent, job: jobs.WriteJob) -> None:

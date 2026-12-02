@@ -148,7 +148,7 @@ def _job_message(job, number=0, bucket=BUCKET, trace_id=None):
 
 
 class TestWrittenBy:
-    """The writer's batch handler keeps the FIFO queue's order."""
+    """The writer's batch handler fails only the messages that failed."""
 
     async def test_writes_the_batch_s_jobs_together_in_order(self):
         writer = RecordingWriter()
@@ -161,48 +161,50 @@ class TestWrittenBy:
 
         assert writer.batches == [[events.apply_job("k/1"), events.remove_job()]]
 
-    async def test_fails_a_failed_job_and_holds_back_every_later_one(self):
+    async def test_fails_only_the_job_that_failed(self):
         missing = RuntimeError("nothing staged")
         first = _job_message(events.apply_job("k/1"), 0)
         second = _job_message(events.apply_job("k/2"), 1)
         third = _job_message(events.apply_job("k/3"), 2)
-        writer = RecordingWriter(outcomes=[None, missing, None])
+        handle = queue_consumers._written_by(
+            RecordingWriter(outcomes=[None, missing, None]), BUCKET
+        )
 
         with pytest.raises(errors.BatchFailureError) as raised:
-            await queue_consumers._written_by(writer, BUCKET)([first, second, third])
+            await handle([first, second, third])
 
-        assert list(raised.value.failed) == [second, third]
-        assert raised.value.failed[second] is missing
-        assert isinstance(raised.value.failed[third], queue_consumers.HeldBackError)
+        assert raised.value.failed == {second: missing}
 
     async def test_fails_the_whole_batch_when_the_writer_raises(self):
-        writer = RecordingWriter(raises=RuntimeError("write failed"))
+        handle = queue_consumers._written_by(
+            RecordingWriter(raises=RuntimeError("write failed")), BUCKET
+        )
+        batch = [_job_message(events.apply_job())]
 
         with pytest.raises(RuntimeError, match="write failed"):
-            await queue_consumers._written_by(writer, BUCKET)(
-                [_job_message(events.apply_job())]
-            )
+            await handle(batch)
 
-    async def test_writes_only_what_comes_before_an_unreadable_message(self):
+    async def test_writes_every_readable_message_around_an_unreadable_one(self):
         writer = RecordingWriter()
         before = _job_message(events.apply_job("k/1"), 0)
         bad = _index_sync_message("not json", 1)
         after = _job_message(events.apply_job("k/2"), 2)
+        handle = queue_consumers._written_by(writer, BUCKET)
 
         with pytest.raises(errors.BatchFailureError) as raised:
-            await queue_consumers._written_by(writer, BUCKET)([before, bad, after])
+            await handle([before, bad, after])
 
-        assert writer.batches == [[events.apply_job("k/1")]]
-        assert list(raised.value.failed) == [bad, after]
+        assert writer.batches == [[events.apply_job("k/1"), events.apply_job("k/2")]]
+        assert list(raised.value.failed) == [bad]
         assert isinstance(raised.value.failed[bad], errors.DeserializationError)
-        assert isinstance(raised.value.failed[after], queue_consumers.HeldBackError)
 
     async def test_refuses_a_chunk_set_in_another_bucket(self):
         writer = RecordingWriter()
         elsewhere = _job_message(events.apply_job(), bucket="someone-elses")
+        handle = queue_consumers._written_by(writer, BUCKET)
 
         with pytest.raises(errors.BatchFailureError) as raised:
-            await queue_consumers._written_by(writer, BUCKET)([elsewhere])
+            await handle([elsewhere])
 
         assert isinstance(
             raised.value.failed[elsewhere],

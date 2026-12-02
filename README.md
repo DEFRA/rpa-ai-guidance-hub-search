@@ -353,9 +353,10 @@ whose `models.py` defines its events; the consumers are entry points
 4. **Index writer** (`app/indexing/apply/index_writer.py`, one receiver at a
    time, up to 10 messages). It publishes the batch's jobs to the index in one
    publish, then deletes each removed version's sections and staged chunk set.
-   The first message that fails, and every one after it in the batch, are left
-   to be retried, so the queue's order holds; rewriting a job already written
-   changes nothing.
+   Only the messages that fail are left to be retried; the rest are
+   acknowledged. Their order doesn't matter, because the applier refuses a
+   version older than one it has seen, or one that was removed, without reading
+   its staged chunks. The queue is FIFO for its single receiver, not its order.
 
 A message whose handler fails is retried after its visibility timeout, and moved
 to the queue's `-deadletter` queue after 3 receives: content that is missing or
