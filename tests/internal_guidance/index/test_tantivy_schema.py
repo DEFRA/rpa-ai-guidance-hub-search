@@ -3,7 +3,7 @@
 import pytest
 import tantivy
 
-from app.index import index_schema, tantivy_schema
+from app.internal_guidance.index import index_schema, tantivy_schema
 
 SECTION_TEXT = "Applicants claiming for livestock must hold a CPH-1234 number."
 

@@ -6,7 +6,6 @@ import uuid
 import pytest
 
 from app import config as app_config
-from app.index import index_schema
 from app.indexing.prepare import (
     document_preparer,
     guide_markdown,
@@ -14,6 +13,7 @@ from app.indexing.prepare import (
     packed_chunking,
     sources,
 )
+from app.internal_guidance.index import index_schema
 from app.internal_guidance.records import (
     chunk_sets,
     ids,

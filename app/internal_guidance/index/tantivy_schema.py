@@ -4,7 +4,7 @@ from collections.abc import Sequence
 
 import tantivy
 
-from app.index import index_schema
+from app.internal_guidance.index import index_schema
 
 NGRAM_TOKENIZER = "ngram3"
 

@@ -14,7 +14,7 @@ from app.entrypoints import queue_consumers
 from app.entrypoints.http import health, metrics_middleware, middleware
 from app.entrypoints.http.ingestion import router as ingestion_router
 from app.entrypoints.http.search_v1 import router as search_v1_router
-from app.index import active_index, builds
+from app.internal_guidance.index import active_index, builds
 
 logger = getLogger(__name__)
 

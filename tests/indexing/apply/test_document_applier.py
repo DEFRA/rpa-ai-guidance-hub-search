@@ -7,15 +7,15 @@ import pytest
 import tantivy
 
 from app import config as app_config
-from app.index import (
+from app.indexing import jobs
+from app.indexing.apply import document_applier
+from app.internal_guidance.index import (
     builds,
     chunk_index,
     index_schema,
     tantivy_index,
     tantivy_schema,
 )
-from app.indexing import jobs
-from app.indexing.apply import document_applier
 from app.internal_guidance.records import chunk_set_store, chunk_sets, ids, models
 from tests.fakes import builds as fake_builds
 from tests.fakes import chunk_index as fake_chunk_index
@@ -569,7 +569,9 @@ class TestPublish:
             "app.common.mongo.get_mongo_client", mocker.AsyncMock()
         )
         mocker.patch("app.common.mongo.get_db", mocker.AsyncMock(return_value=database))
-        index_builds = mocker.patch("app.index.builds.get_index_build_service")
+        index_builds = mocker.patch(
+            "app.internal_guidance.index.builds.get_index_build_service"
+        )
         publish = mocker.patch(
             "app.indexing.apply.document_applier.publish",
             mocker.AsyncMock(return_value="build"),

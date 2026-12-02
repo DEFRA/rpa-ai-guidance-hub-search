@@ -19,7 +19,7 @@ import uuid
 import pydantic
 from pydantic import alias_generators
 
-from app.index import chunk_index
+from app.internal_guidance.index import chunk_index
 from app.internal_guidance.records import models
 from app.search import service
 

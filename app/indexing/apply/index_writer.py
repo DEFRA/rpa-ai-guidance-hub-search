@@ -2,9 +2,9 @@
 
 from collections.abc import Sequence
 
-from app.index import index_schema
 from app.indexing import jobs
 from app.indexing.apply import document_applier
+from app.internal_guidance.index import index_schema
 from app.internal_guidance.records import chunk_set_store, section_store
 
 

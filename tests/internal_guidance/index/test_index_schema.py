@@ -5,7 +5,7 @@ import hashlib
 
 import pytest
 
-from app.index import index_schema
+from app.internal_guidance.index import index_schema
 from app.internal_guidance.records import ids, models
 from tests.support import chunks as fixtures
 

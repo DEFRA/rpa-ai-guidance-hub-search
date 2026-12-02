@@ -6,7 +6,7 @@ import uuid
 import pytest
 import tantivy
 
-from app.index import index_schema, tantivy_index, tantivy_schema
+from app.internal_guidance.index import index_schema, tantivy_index, tantivy_schema
 from app.internal_guidance.records import ids
 from tests.support import chunk_index_contract
 from tests.support import chunks as fixtures

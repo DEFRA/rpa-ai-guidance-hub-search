@@ -7,7 +7,7 @@ from botocore import exceptions as botocore_exceptions
 
 from app.common import s3
 from app.entrypoints import queue_consumers
-from app.index import builds
+from app.internal_guidance.index import builds
 
 
 class TestGetS3Client:

@@ -4,7 +4,7 @@ import itertools
 import logging
 import uuid
 
-from app.index import chunk_index
+from app.internal_guidance.index import chunk_index
 from app.internal_guidance.records import ids
 from app.search import excerpts, service
 
