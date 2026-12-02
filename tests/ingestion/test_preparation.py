@@ -9,9 +9,9 @@ import pytest
 from botocore import exceptions as botocore_exceptions
 
 from app.common import cloudevents
-from app.indexing import jobs
-from app.indexing.prepare import document_preparer, packed_chunking
 from app.ingestion import preparation
+from app.internal_guidance.indexing import jobs
+from app.internal_guidance.indexing.prepare import document_preparer, packed_chunking
 from app.internal_guidance.records import ids
 from tests.fakes import chunk_set_store as fake_chunk_set_store
 from tests.fakes import section_store as fake_section_store

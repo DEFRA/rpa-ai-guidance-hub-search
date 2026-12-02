@@ -5,7 +5,7 @@ The cases are the API's own anchor test cases, kept identical on purpose.
 
 import pytest
 
-from app.indexing.prepare import anchors
+from app.internal_guidance.indexing.prepare import anchors
 
 
 class TestSlugify:

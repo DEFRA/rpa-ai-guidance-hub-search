@@ -7,7 +7,7 @@ import pydantic
 import pytest
 
 from app.common import cloudevents
-from app.indexing import models as indexing_models
+from app.internal_guidance.indexing import models as indexing_models
 from tests.support import events, guides
 
 BUCKET = "search-store"

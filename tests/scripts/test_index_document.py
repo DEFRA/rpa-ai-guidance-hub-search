@@ -38,7 +38,7 @@ def preparer(mocker):
     built = mocker.MagicMock()
     built.prepare = mocker.AsyncMock(return_value=mocker.sentinel.apply_job)
     mocker.patch(
-        "app.indexing.prepare.document_preparer.from_config",
+        "app.internal_guidance.indexing.prepare.document_preparer.from_config",
         return_value=built,
     )
     return built
@@ -47,7 +47,7 @@ def preparer(mocker):
 @pytest.fixture
 def publish(mocker):
     return mocker.patch(
-        "app.indexing.apply.document_applier.publish_from_config",
+        "app.internal_guidance.indexing.apply.document_applier.publish_from_config",
         mocker.AsyncMock(),
     )
 

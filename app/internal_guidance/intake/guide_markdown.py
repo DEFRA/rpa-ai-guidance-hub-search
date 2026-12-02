@@ -14,8 +14,8 @@ from collections.abc import Sequence
 
 import chonkie
 
-from app.indexing import jobs
-from app.indexing.prepare import anchors, blocks, sources
+from app.internal_guidance.indexing import jobs
+from app.internal_guidance.indexing.prepare import anchors, blocks, sources
 from app.internal_guidance.records import ids, models, plain_text, source_metadata
 
 _TITLE = re.compile(r"# (?P<text>.+)")

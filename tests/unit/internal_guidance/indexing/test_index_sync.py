@@ -7,8 +7,8 @@ import dataclasses
 import pytest
 
 from app.common import tracing
-from app.indexing import index_sync
-from app.indexing import models as indexing_models
+from app.internal_guidance.indexing import index_sync
+from app.internal_guidance.indexing import models as indexing_models
 from tests.support import events
 from tests.support import sqs as sqs_support
 

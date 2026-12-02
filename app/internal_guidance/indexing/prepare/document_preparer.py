@@ -13,8 +13,13 @@ from collections.abc import Mapping
 from typing import TYPE_CHECKING
 
 from app import config as app_config
-from app.indexing import jobs
-from app.indexing.prepare import chunking, packed_chunking, sectioning, sources
+from app.internal_guidance.indexing import jobs
+from app.internal_guidance.indexing.prepare import (
+    chunking,
+    packed_chunking,
+    sectioning,
+    sources,
+)
 from app.internal_guidance.intake import guide_content, guide_markdown, guide_source
 from app.internal_guidance.records import (
     chunk_set_store,

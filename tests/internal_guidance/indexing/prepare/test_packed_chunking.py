@@ -2,7 +2,7 @@
 
 import dataclasses
 
-from app.indexing.prepare import packed_chunking
+from app.internal_guidance.indexing.prepare import packed_chunking
 from app.internal_guidance.records import ids, models
 from tests.support import chunks as fixtures
 

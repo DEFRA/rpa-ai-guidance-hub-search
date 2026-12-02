@@ -9,7 +9,7 @@ import dataclasses
 from collections.abc import Sequence
 from typing import Protocol
 
-from app.indexing import jobs
+from app.internal_guidance.indexing import jobs
 from app.internal_guidance.records import models
 
 

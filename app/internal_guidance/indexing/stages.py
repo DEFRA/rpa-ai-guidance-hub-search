@@ -6,7 +6,7 @@ are idempotent, and raising leaves the job to be retried.
 
 from typing import Protocol
 
-from app.indexing import jobs
+from app.internal_guidance.indexing import jobs
 
 
 class Preparer(Protocol):

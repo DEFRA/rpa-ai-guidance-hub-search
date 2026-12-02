@@ -8,7 +8,7 @@ import pydantic
 from pydantic import alias_generators
 
 from app.common import cloudevents
-from app.indexing import jobs
+from app.internal_guidance.indexing import jobs
 from app.internal_guidance.intake import (
     guide_cms,
     guide_content,
@@ -20,7 +20,7 @@ from app.internal_guidance.records import ids, models
 if TYPE_CHECKING:
     import types_boto3_s3
 
-    from app.indexing.prepare import sources
+    from app.internal_guidance.indexing.prepare import sources
 
 GUIDE_VERSION_PUBLISHED: Final = "uk.gov.defra.rpa.guidancehub.guide.version.published"
 GUIDE_VERSION_DELETED: Final = "uk.gov.defra.rpa.guidancehub.guide.version.deleted"

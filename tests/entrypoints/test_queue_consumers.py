@@ -8,8 +8,8 @@ from app import config as app_config
 from app.common import cloudevents, tracing
 from app.common.sqs_consumer import errors, message
 from app.entrypoints import queue_consumers
-from app.indexing import models as indexing_models
 from app.ingestion import models as ingestion_models
+from app.internal_guidance.indexing import models as indexing_models
 from tests.support import events
 from tests.unit.common.sqs_consumer.support import consumers
 from tests.unit.common.sqs_consumer.support import sqs as consumer_sqs

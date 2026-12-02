@@ -11,7 +11,7 @@ import uuid
 
 import pytest
 
-from app.indexing.prepare import sectioning
+from app.internal_guidance.indexing.prepare import sectioning
 from app.internal_guidance.intake import guide_markdown
 from app.internal_guidance.records import ids, models
 from app.search import document_matches, service

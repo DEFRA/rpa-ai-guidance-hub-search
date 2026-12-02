@@ -19,34 +19,37 @@ ENTRY_POINTS = APP / "entrypoints"
 # Within indexing, preparing (sources, sections, chunks) never touches the
 # index, and applying (staged chunks into the index) never prepares.
 FORBIDDEN = {
-    "indexing": {"app.search", "app.ingestion"},
+    "internal_guidance/indexing": {"app.search", "app.ingestion"},
     "ingestion": {"app.search"},
     "common": {
-        "app.indexing",
+        "app.internal_guidance.indexing",
         "app.ingestion",
         "app.search",
         "app.internal_guidance.index",
         "app.internal_guidance.records",
         "app.matching",
     },
-    "indexing/prepare": {"app.internal_guidance.index", "app.indexing.apply"},
-    "indexing/apply": {"app.indexing.prepare"},
-    "search": {"app.indexing"},
+    "internal_guidance/indexing/prepare": {
+        "app.internal_guidance.index",
+        "app.internal_guidance.indexing.apply",
+    },
+    "internal_guidance/indexing/apply": {"app.internal_guidance.indexing.prepare"},
+    "search": {"app.internal_guidance.indexing"},
     "internal_guidance/intake": {
         "app.internal_guidance.index",
         "app.search",
-        "app.indexing.apply",
+        "app.internal_guidance.indexing.apply",
         "app.ingestion",
     },
-    "internal_guidance/index": {"app.indexing", "app.search"},
+    "internal_guidance/index": {"app.internal_guidance.indexing", "app.search"},
     "matching": {
-        "app.indexing",
+        "app.internal_guidance.indexing",
         "app.search",
         "app.internal_guidance.index",
         "app.internal_guidance.records",
     },
     "internal_guidance/records": {
-        "app.indexing",
+        "app.internal_guidance.indexing",
         "app.search",
         "app.internal_guidance.index",
         "app.matching",

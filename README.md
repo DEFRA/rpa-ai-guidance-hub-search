@@ -252,7 +252,7 @@ indexing (write)   search (read)  ->  entrypoints/http/v1/search (GET /v1/search
 - **`app/ingestion/`** is how guide versions arrive: the indexing queue's
   guide events (`models.py`) the HTTP routes (`entrypoints/http/v1/ingestion/`) send, and the preparation
   that handles each (see [Indexing](#indexing)).
-- **`app/indexing/`** indexes a version in two steps (`stages.py`), so that
+- **`app/internal_guidance/indexing/`** indexes a version in two steps (`stages.py`), so that
   preparing scales out while a single writer applies. `models.py` holds the
   index sync queue's events, and `index_sync.py` sends them:
   - **`prepare/`** turns an `IndexJob` into an `ApplyJob`. A `SourceReader` per
@@ -349,11 +349,11 @@ whose `models.py` defines its events; the consumers are entry points
    search-store bucket (`staged/{strategy}/{documentId}/{versionId}/{status}.jsonl`,
    written in one PUT, so it is whole or absent). Then it puts an event naming
    that object on the index sync queue. A deletion is forwarded as a removal.
-3. **Index sync queue (FIFO)** (`app/indexing/`). Every event is in one message
+3. **Index sync queue (FIFO)** (`app/internal_guidance/indexing/`). Every event is in one message
    group, so SQS hands them to one receiver at a time across all replicas. Each
    is deduplicated by its event's `id`, which is derived from what the event says,
    so a retried preparation sends one event.
-4. **Index writer** (`app/indexing/apply/index_writer.py`, one receiver at a
+4. **Index writer** (`app/internal_guidance/indexing/apply/index_writer.py`, one receiver at a
    time, up to 10 messages). It publishes the batch's jobs to the index in one
    publish, then deletes each removed version's sections and staged chunk set.
    Only the messages that fail are left to be retried; the rest are

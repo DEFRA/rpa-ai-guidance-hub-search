@@ -4,7 +4,7 @@ import asyncio
 from typing import TYPE_CHECKING
 
 from app.common import cloudevents, tracing
-from app.indexing import jobs, models
+from app.internal_guidance.indexing import jobs, models
 
 if TYPE_CHECKING:
     import types_boto3_sqs
