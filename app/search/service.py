@@ -5,7 +5,7 @@ import dataclasses
 import uuid
 from typing import Protocol
 
-from app.index import chunk_index
+from app.internal_guidance.index import chunk_index
 from app.internal_guidance.records import ids, models
 
 MAX_MATCHES = 1000

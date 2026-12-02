@@ -2,7 +2,7 @@
 
 import pytest
 
-from app.index import chunk_index as chunk_index_module
+from app.internal_guidance.index import chunk_index as chunk_index_module
 from tests.fakes import chunk_index as fake_chunk_index
 from tests.support import chunk_index_contract
 

@@ -3,7 +3,7 @@
 import re
 from collections.abc import Sequence
 
-from app.index import chunk_index, index_schema
+from app.internal_guidance.index import chunk_index, index_schema
 from app.internal_guidance.records import ids, models
 from app.matching import title_cover, word_match
 

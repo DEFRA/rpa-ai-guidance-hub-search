@@ -5,7 +5,7 @@ import logging
 
 import pytest
 
-from app.index import active_index, builds, tantivy_index
+from app.internal_guidance.index import active_index, builds, tantivy_index
 from tests.fakes import builds as fake_builds
 from tests.support import chunks as fixtures
 

@@ -13,7 +13,7 @@ import fastapi
 
 from app.entrypoints.http import dependencies
 from app.entrypoints.http.v1.search import schemas
-from app.index import chunk_index
+from app.internal_guidance.index import chunk_index
 from app.internal_guidance.records import ids, models, section_store
 from app.search import document_matches, keyword_search, service
 

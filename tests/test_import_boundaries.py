@@ -6,7 +6,10 @@ import pathlib
 import pytest
 
 APP = pathlib.Path(__file__).parent.parent / "app"
-ALLOWED = {APP / "index" / "tantivy_schema.py", APP / "index" / "tantivy_index.py"}
+ALLOWED = {
+    APP / "internal_guidance" / "index" / "tantivy_schema.py",
+    APP / "internal_guidance" / "index" / "tantivy_index.py",
+}
 SQS_CONSUMER = APP / "common" / "sqs_consumer"
 ENTRY_POINTS = APP / "entrypoints"
 
@@ -22,24 +25,24 @@ FORBIDDEN = {
         "app.indexing",
         "app.ingestion",
         "app.search",
-        "app.index",
+        "app.internal_guidance.index",
         "app.internal_guidance.records",
         "app.matching",
     },
-    "indexing/prepare": {"app.index", "app.indexing.apply"},
+    "indexing/prepare": {"app.internal_guidance.index", "app.indexing.apply"},
     "indexing/apply": {"app.indexing.prepare"},
     "search": {"app.indexing"},
-    "index": {"app.indexing", "app.search"},
+    "internal_guidance/index": {"app.indexing", "app.search"},
     "matching": {
         "app.indexing",
         "app.search",
-        "app.index",
+        "app.internal_guidance.index",
         "app.internal_guidance.records",
     },
     "internal_guidance/records": {
         "app.indexing",
         "app.search",
-        "app.index",
+        "app.internal_guidance.index",
         "app.matching",
     },
 }
@@ -92,7 +95,9 @@ class TestTheTantivyImports:
         assert offenders == []
 
     def test_check_finds_the_schema_module(self):
-        assert "tantivy" in _imports(APP / "index" / "tantivy_schema.py")
+        assert "tantivy" in _imports(
+            APP / "internal_guidance" / "index" / "tantivy_schema.py"
+        )
 
 
 class TestTheQueueConsumerImports:
@@ -143,7 +148,9 @@ class TestTheDomainImports:
         assert offenders == []
 
     def test_check_finds_a_domain_import(self):
-        assert _imports_any(APP / "search" / "service.py", {"app.index"})
+        assert _imports_any(
+            APP / "search" / "service.py", {"app.internal_guidance.index"}
+        )
 
     @pytest.mark.parametrize(
         ("source", "package"),

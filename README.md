@@ -270,7 +270,7 @@ indexing (write)   search (read)  ->  entrypoints/http/v1/search (GET /v1/search
 - **`app/search/`** answers queries from the index.
   `app/entrypoints/http/v1/` is the HTTP contract; a breaking change is a
   new `http/v2/` beside it.
-- **`app/index/`** is the index itself: its fields and `SCHEMA_VERSION`, the
+- **`app/internal_guidance/index/`** is the index itself: its fields and `SCHEMA_VERSION`, the
   `ChunkIndex` protocols, the Tantivy engine, and its builds in S3 and the
   active build in MongoDB, both keyed by schema version. Each replica checks
   the active build every `INDEX_REFRESH_INTERVAL_SECONDS` (default 60) and

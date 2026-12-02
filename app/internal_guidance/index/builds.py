@@ -43,7 +43,7 @@ from boto3.s3 import transfer
 from pymongo import errors as pymongo_errors
 
 from app import config as app_config
-from app.index import index_schema
+from app.internal_guidance.index import index_schema
 
 if TYPE_CHECKING:
     from types_boto3_s3 import S3Client

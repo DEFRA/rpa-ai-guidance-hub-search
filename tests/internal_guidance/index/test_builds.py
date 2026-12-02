@@ -8,7 +8,12 @@ import pytest
 import tantivy
 
 from app import config as app_config
-from app.index import builds, index_schema, tantivy_index, tantivy_schema
+from app.internal_guidance.index import (
+    builds,
+    index_schema,
+    tantivy_index,
+    tantivy_schema,
+)
 from tests.fakes import builds as fake_builds
 from tests.support import chunks as fixtures
 

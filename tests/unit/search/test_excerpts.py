@@ -16,7 +16,7 @@ def _hit(text, heading="1 Land checks", level=1, *, exact=True):
 
 
 def _section_hit(header, chunk, *, exact=True):
-    from app.index import chunk_index
+    from app.internal_guidance.index import chunk_index
 
     return chunk_index.SectionHit(
         section_id=chunk.section_id,

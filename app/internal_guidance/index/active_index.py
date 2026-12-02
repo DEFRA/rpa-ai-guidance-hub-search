@@ -15,7 +15,7 @@ import logging
 import pathlib
 import shutil
 
-from app.index import builds, chunk_index, index_schema, tantivy_index
+from app.internal_guidance.index import builds, chunk_index, index_schema, tantivy_index
 
 logger = logging.getLogger(__name__)
 
