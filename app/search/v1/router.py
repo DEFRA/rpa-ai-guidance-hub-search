@@ -3,17 +3,25 @@ grouped by document, and title search. `GET /v1/documents/{documentId}/matches`:
 every place the words are in one document.
 
 Only published documents are found for now.
+
+Each search is timed (`SearchDuration`, by index and retrieval, with and without its
+kind) when metrics are on. The metric is sent after the response, so a search never
+waits for it.
 """
 
+import contextlib
+import dataclasses
 import enum
+import time
 import uuid
+from collections.abc import Iterator, Mapping
 from typing import Annotated
 
 import fastapi
 
 from app import config as app_config
-from app.common import s3
-from app.index import active_index, chunk_index
+from app.common import metrics, s3
+from app.index import active_index, chunk_index, index_schema
 from app.records import ids, models, section_store
 from app.search import document_matches, keyword_search, service
 from app.search.v1 import schemas
@@ -25,8 +33,62 @@ _MAX_SECTIONS_PER_DOCUMENT = 20
 _STATUSES = frozenset({models.DocumentStatus.PUBLISHED})
 
 
+DURATION_METRIC = "SearchDuration"
+
+
 class Grouping(enum.StrEnum):
     DOCUMENT = "document"
+
+
+class Kind(enum.StrEnum):
+    """Which search was made: the `Kind` dimension."""
+
+    WORDS = "words"
+    DOCUMENTS = "documents"
+    TITLES = "titles"
+    MATCHES = "matches"
+
+
+@dataclasses.dataclass(frozen=True, slots=True)
+class SearchMetrics:
+    """Times searches, and sends the times after the response when metrics are on."""
+
+    enabled: bool
+    background: fastapi.BackgroundTasks
+    dimensions: Mapping[str, str]
+
+    @contextlib.contextmanager
+    def timed(self, kind: Kind) -> Iterator[None]:
+        """Times the block; a block that raises is not sent."""
+        started = time.perf_counter()
+
+        yield
+
+        if self.enabled:
+            elapsed = (time.perf_counter() - started) * 1000
+            self.background.add_task(_send, elapsed, self.dimensions, kind)
+
+
+async def _send(elapsed: float, dimensions: Mapping[str, str], kind: Kind) -> None:
+    """Sends the time by kind, and across kinds.
+
+    Percentiles of separate series can't be combined afterwards, so a search time
+    across every kind needs a series of its own.
+    """
+    await metrics.millis(DURATION_METRIC, elapsed, {**dimensions, "Kind": kind})
+    await metrics.millis(DURATION_METRIC, elapsed, dimensions)
+
+
+def get_search_metrics(
+    config: app_config.Config,
+    background: fastapi.BackgroundTasks,
+) -> SearchMetrics:
+    """Times searches of the index `get_search_service` searches, and how."""
+    return SearchMetrics(
+        config.enable_metrics,
+        background,
+        {"Index": index_schema.INDEX, "Retrieval": index_schema.RETRIEVAL},
+    )
 
 
 def get_search_service(
@@ -45,6 +107,7 @@ async def search(
     search_service: Annotated[
         service.SearchService, fastapi.Depends(get_search_service)
     ],
+    search_metrics: Annotated[SearchMetrics, fastapi.Depends(get_search_metrics)],
     q: Annotated[
         str | None,
         fastapi.Query(
@@ -100,36 +163,40 @@ async def search(
         )
 
     if title is not None:
-        titles = await search_service.search_titles(
-            service.TitleSearch(text=title, statuses=_STATUSES, limit=limit),
-        )
+        with search_metrics.timed(Kind.TITLES):
+            titles = await search_service.search_titles(
+                service.TitleSearch(text=title, statuses=_STATUSES, limit=limit),
+            )
+
         return schemas.TitleSearchResponse.from_model(titles)
 
     if group is Grouping.DOCUMENT:
-        return await _search_documents(
-            search_service,
-            service.DocumentSearch(
-                text=q or "",
-                statuses=_STATUSES,
-                tag=tag,
-                limit=limit,
-                offset=offset,
-                sections=sections,
-            ),
-        )
+        with search_metrics.timed(Kind.DOCUMENTS):
+            return await _search_documents(
+                search_service,
+                service.DocumentSearch(
+                    text=q or "",
+                    statuses=_STATUSES,
+                    tag=tag,
+                    limit=limit,
+                    offset=offset,
+                    sections=sections,
+                ),
+            )
 
-    try:
-        words = await search_service.search_words(
-            service.WordSearch(
-                text=q or "",
-                statuses=_STATUSES,
-                tag=tag,
-                limit=limit,
-                offset=offset,
-            ),
-        )
-    except service.TooManyMatchesError as e:
-        return schemas.WordSearchResponse.too_many(e)
+    with search_metrics.timed(Kind.WORDS):
+        try:
+            words = await search_service.search_words(
+                service.WordSearch(
+                    text=q or "",
+                    statuses=_STATUSES,
+                    tag=tag,
+                    limit=limit,
+                    offset=offset,
+                ),
+            )
+        except service.TooManyMatchesError as e:
+            return schemas.WordSearchResponse.too_many(e)
 
     return schemas.WordSearchResponse.from_model(words)
 
@@ -155,6 +222,7 @@ async def matches(
     finder: Annotated[
         document_matches.DocumentMatchFinder, fastapi.Depends(get_match_finder)
     ],
+    search_metrics: Annotated[SearchMetrics, fastapi.Depends(get_search_metrics)],
     document_id: Annotated[uuid.UUID, fastapi.Path(alias="documentId")],
     q: Annotated[
         str,
@@ -169,7 +237,9 @@ async def matches(
 
     404 when no published version of the document is indexed.
     """
-    found = await finder.matches_in(ids.DocumentId(document_id), q, _STATUSES)
+    # A 404's time is not sent: FastAPI drops background tasks when a route raises.
+    with search_metrics.timed(Kind.MATCHES):
+        found = await finder.matches_in(ids.DocumentId(document_id), q, _STATUSES)
 
     if found is None:
         raise fastapi.HTTPException(

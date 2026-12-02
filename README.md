@@ -408,9 +408,43 @@ both forms.
 
 ## Custom Cloudwatch Metrics
 
-Uses the [aws embedded metrics library](https://github.com/awslabs/aws-embedded-metrics-python). An example can be found in `metrics.py`
+`app/common/metrics.py` sends metrics in the Embedded Metric Format (EMF) through the
+[aws embedded metrics library](https://github.com/awslabs/aws-embedded-metrics-python),
+with the same calls as the UI's `@defra/cdp-metrics`: `counter`, `millis`, `gauge` and
+`timer`. Sending a metric never raises.
 
-In order to make this library work in the environments, the environment variable `AWS_EMF_ENVIRONMENT=local` is set in the app config. This tells the library to use the local cloudwatch agent that has been configured in CDP, and uses the environment variables set up in CDP `AWS_EMF_AGENT_ENDPOINT`, `AWS_EMF_LOG_GROUP_NAME`, `AWS_EMF_LOG_STREAM_NAME`, `AWS_EMF_NAMESPACE`, `AWS_EMF_SERVICE_NAME`
+The helper doesn't read `ENABLE_METRICS`: the entry point that wires a metric in decides
+whether it is sent. Where metrics go is set by the library's `AWS_EMF_*` variables,
+which CDP sets; `AWS_EMF_ENVIRONMENT=local` writes them to stdout.
+
+| Metric | Unit | Dimensions | When |
+|---|---|---|---|
+| `SearchDuration` | Milliseconds | `Index`, `Retrieval`, `Kind`; and `Index`, `Retrieval` | Time to answer each search, sent by kind and across kinds (percentiles of separate series can't be combined); a refused request or a 404 is not timed |
+| `IndexJobDuration` | Milliseconds | `Index`, `Source`, `Operation` | Time to prepare one version, or its removal, until its job is on the index sync queue; the writer's publish is timed by `IndexPublishDuration` |
+| `IndexPublished` | Count | `Index`, `Retrieval`, `Changed` | Each batch published; `Changed=false` when it left the index unchanged |
+| `IndexPublishDuration` | Milliseconds | `Index`, `Retrieval` | Time for the index writer to publish each batch |
+| `IndexPublishBatchSize` | None | `Index`, `Retrieval` | Jobs in each batch |
+| `MessageFailed` | Count | `Queue` | Messages whose handling failed |
+
+The dimensions are shared, so every metric about an index can be shown together:
+
+| Dimension | Values today | Meaning |
+|---|---|---|
+| `Index` | `internal-guidance` | The logical index |
+| `Retrieval` | `keyword` | How the index is searched and built |
+| `Source` | `guide` | The source type a job read (`SourceType`) |
+| `Kind` | `words`, `documents`, `titles`, `matches` | Which search was made |
+| `Operation` | `index`, `remove` | What a job did to the index |
+| `Queue` | `indexing`, `index_sync` | The queue a message came from |
+
+A new index, retrieval style or source adds values, not metrics. Keep each
+dimension's values few: never a term, user, document or version id.
+
+They are all in the `AWS_EMF_NAMESPACE` namespace. Search times are sent after the
+response. They measure performance: usage (how many searches, and how many find
+nothing) is the UI's to count, and a duration's sample count gives the rate. The dev
+orchestrator's `dashboards/rpa-ai-guidance-hub-search/insights.json` shows them in
+Grafana, one row per index.
 
 ## Pipelines
 

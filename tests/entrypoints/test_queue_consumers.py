@@ -5,10 +5,11 @@ import logging
 import pytest
 
 from app import config as app_config
-from app.common import cloudevents, tracing
+from app.common import cloudevents, metrics, tracing
 from app.common.sqs_consumer import errors, message
 from app.entrypoints import queue_consumers
 from app.indexing import models as indexing_models
+from app.indexing.apply import document_applier
 from app.ingestion import models as ingestion_models
 from tests.support import events
 from tests.unit.common.sqs_consumer.support import consumers
@@ -24,24 +25,26 @@ class TestHooks:
     def test_count_nothing_without_metrics(self, config):
         off = config.model_copy(update={"enable_metrics": False})
 
-        assert queue_consumers.hooks(off).on_processing_error is None
+        assert queue_consumers.hooks(off, "indexing").on_processing_error is None
 
     async def test_count_each_failed_message_with_metrics(self, mocker, config):
-        counter = mocker.patch("app.common.metrics.counter")
+        counter = mocker.patch.object(metrics, "counter")
         on = config.model_copy(update={"enable_metrics": True})
 
-        hook = queue_consumers.hooks(on).on_processing_error
+        hook = queue_consumers.hooks(on, "indexing").on_processing_error
         await hook(
             RuntimeError("failed"),
             [_message(events.deleted(), "m-1"), _message(events.deleted(), "m-2")],
         )
 
-        counter.assert_called_once_with(queue_consumers.FAILED_METRIC, 2)
+        counter.assert_awaited_once_with(
+            queue_consumers.FAILED_METRIC, 2, {"Queue": "indexing"}
+        )
 
     async def test_log_each_failure_with_metrics(
         self, mocker, config, moto_sqs, caplog
     ):
-        counter = mocker.patch("app.common.metrics.counter")
+        counter = mocker.patch.object(metrics, "counter")
         on = config.model_copy(update={"enable_metrics": True})
         queue_url = moto_sqs.create_queue(QueueName="indexing")["QueueUrl"]
         sent = moto_sqs.send_message(QueueUrl=queue_url, MessageBody="a")
@@ -51,7 +54,10 @@ class TestHooks:
             raise RuntimeError(msg)
 
         subject = consumers.build(
-            queue_url, client=moto_sqs, handler=fail, hooks=queue_consumers.hooks(on)
+            queue_url,
+            client=moto_sqs,
+            handler=fail,
+            hooks=queue_consumers.hooks(on, "indexing"),
         )
 
         with caplog.at_level(logging.ERROR, logger=queue_consumers.__name__):
@@ -219,3 +225,91 @@ class TestWrittenBy:
             await queue_consumers._written_by(RecordingWriter(), BUCKET)([written])
 
         assert "trace id t-7" in caplog.text
+
+
+class TestMeasuredHandle:
+    """Each job an event asks for is timed by index, source and operation."""
+
+    @pytest.mark.parametrize(
+        ("event", "operation"),
+        [
+            pytest.param(events.published(), "index", id="published"),
+            pytest.param(events.deleted(), "remove", id="deleted"),
+        ],
+    )
+    async def test_times_each_job(self, mocker, event, operation):
+        millis = mocker.patch.object(metrics, "millis")
+        handle = mocker.AsyncMock()
+
+        await queue_consumers.measured_handle(handle)(event)
+
+        handle.assert_awaited_once_with(event)
+        (call,) = millis.await_args_list
+        assert call.args[0] == queue_consumers.JOB_DURATION_METRIC
+        assert call.args[2] == {
+            "Index": "internal-guidance",
+            "Source": "guide",
+            "Operation": operation,
+        }
+
+    async def test_times_nothing_for_an_ignored_event(self, mocker):
+        millis = mocker.patch.object(metrics, "millis")
+        handle = mocker.AsyncMock()
+        event = ingestion_models.loads(
+            cloudevents.dumps(events.deleted()).replace(
+                "guide.version.deleted", "something.else"
+            )
+        )
+
+        await queue_consumers.measured_handle(handle)(event)
+
+        handle.assert_awaited_once_with(event)
+        millis.assert_not_awaited()
+
+    async def test_times_nothing_when_the_handler_raises(self, mocker):
+        millis = mocker.patch.object(metrics, "millis")
+        handle = mocker.AsyncMock(side_effect=RuntimeError("failed"))
+
+        with pytest.raises(RuntimeError, match="failed"):
+            await queue_consumers.measured_handle(handle)(events.deleted())
+
+        millis.assert_not_awaited()
+
+
+class TestMeasuredPublish:
+    """Each batch published is counted, timed and sized."""
+
+    @pytest.mark.parametrize(
+        ("build_id", "changed"),
+        [
+            pytest.param("build-2", "true", id="new build"),
+            pytest.param(None, "false", id="unchanged"),
+        ],
+    )
+    async def test_counts_times_and_sizes_each_batch(self, mocker, build_id, changed):
+        counter = mocker.patch.object(metrics, "counter")
+        millis = mocker.patch.object(metrics, "millis")
+        gauge = mocker.patch.object(metrics, "gauge")
+        published = document_applier.Published(build_id, (None, None))
+        publish_all = mocker.AsyncMock(return_value=published)
+        batch = [events.remove_job(), events.remove_job()]
+
+        result = await queue_consumers.measured_publish(publish_all)(batch)
+
+        assert result is published
+        index = {"Index": "internal-guidance", "Retrieval": "keyword"}
+        counter.assert_awaited_once_with(
+            queue_consumers.PUBLISHED_METRIC, dimensions={**index, "Changed": changed}
+        )
+        assert millis.await_args.args[0] == queue_consumers.PUBLISH_DURATION_METRIC
+        assert millis.await_args.args[2] == index
+        gauge.assert_awaited_once_with(queue_consumers.PUBLISH_BATCH_METRIC, 2, index)
+
+    async def test_counts_nothing_when_publishing_raises(self, mocker):
+        counter = mocker.patch.object(metrics, "counter")
+        publish_all = mocker.AsyncMock(side_effect=RuntimeError("lost swap"))
+
+        with pytest.raises(RuntimeError, match="lost swap"):
+            await queue_consumers.measured_publish(publish_all)([events.remove_job()])
+
+        counter.assert_not_awaited()

@@ -21,6 +21,11 @@ SCHEMA_VERSION = 5
 # refuses chunks made by any other, so a strategy change is a schema change.
 CHUNK_STRATEGY = "packed-800-v4"
 
+# Which logical index this is, and how it is searched: the `Index` and `Retrieval`
+# metric dimensions.
+INDEX = "internal-guidance"
+RETRIEVAL = "keyword"
+
 type IndexValue = str | int | tuple[str, ...] | Mapping[str, models.JsonValue] | None
 
 
