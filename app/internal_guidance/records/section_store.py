@@ -11,7 +11,7 @@ from typing import TYPE_CHECKING, Protocol
 from botocore import exceptions as botocore_exceptions
 
 from app.common import s3
-from app.records import ids, jsonl, models
+from app.internal_guidance.records import ids, jsonl, models
 
 if TYPE_CHECKING:
     from types_boto3_s3 import S3Client

@@ -235,7 +235,7 @@ indexing (write)   search (read)  ->  entrypoints/http/search_v1 (GET /v1/search
      records, index, matching
 ```
 
-- **`app/records/`** is the canonical, source-neutral model: a
+- **`app/internal_guidance/records/`** is the canonical, source-neutral model: a
   `DocumentHeader` per version (with the `url` a reader views it at, and
   `source`, the source's own details typed per source type in
   `source_metadata`: `GuideMetadata` today),
@@ -313,7 +313,7 @@ HTTP JSON  <-  schemas.py   Pydantic: from_model() and conversions to models
 
 ### Ids
 
-`app/records/ids.py` gives each kind of id a type of its own (`typing.NewType`), so
+`app/internal_guidance/records/ids.py` gives each kind of id a type of its own (`typing.NewType`), so
 mypy refuses one where another belongs:
 
 - **`DocumentId` and `VersionId`** are uuids. A guide's are the CMS's, always

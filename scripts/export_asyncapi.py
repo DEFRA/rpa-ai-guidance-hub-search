@@ -19,7 +19,7 @@ from app.common import cloudevents
 from app.indexing import jobs
 from app.indexing import models as indexing_models
 from app.ingestion import models as ingestion_models
-from app.records import ids, models
+from app.internal_guidance.records import ids, models
 
 ASYNCAPI_PATH = (
     pathlib.Path(__file__).resolve().parent.parent / "docs" / "asyncapi.yaml"

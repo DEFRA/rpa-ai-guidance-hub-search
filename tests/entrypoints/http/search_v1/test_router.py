@@ -10,7 +10,7 @@ import app.entrypoints.fastapi
 from app.common import log_utils
 from app.entrypoints.http.search_v1 import router
 from app.index import active_index
-from app.records import models
+from app.internal_guidance.records import models
 from app.search import document_matches, service
 from tests.fakes import chunk_index as fake_chunk_index
 from tests.fakes import section_store as fake_section_store

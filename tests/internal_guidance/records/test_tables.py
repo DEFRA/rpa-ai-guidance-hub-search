@@ -1,6 +1,6 @@
 """A Markdown table read as rows of plain-text cells."""
 
-from app.records import tables
+from app.internal_guidance.records import tables
 
 
 class TestRows:

@@ -5,7 +5,7 @@ import pathlib
 import uuid
 
 from app.indexing import jobs
-from app.records import ids, models
+from app.internal_guidance.records import ids, models
 
 FIXTURES = pathlib.Path(__file__).parent.parent / "indexing" / "prepare" / "fixtures"
 GUIDE = FIXTURES / "guide.md"

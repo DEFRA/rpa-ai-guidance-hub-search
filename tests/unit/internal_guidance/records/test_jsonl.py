@@ -5,7 +5,7 @@ import json
 
 import pytest
 
-from app.records import jsonl
+from app.internal_guidance.records import jsonl
 from tests.support import chunks as fixtures
 
 HEADER, SECTIONS = fixtures.sections(
@@ -41,6 +41,16 @@ class TestASectionFile:
 
     def test_keeps_non_ascii_text_readable(self):
         assert "Éligibilité" in jsonl.dumps(HEADER, SECTIONS)
+
+    @pytest.mark.parametrize(
+        "separator", ["\u0085", "\u2028", "\u2029", "\x0b", "\x0c"]
+    )
+    def test_keeps_unicode_line_separators_in_text(self, separator):
+        header, sections = fixtures.sections(
+            [fixtures.Section(f"1 A{separator}B", 1, (f"x{separator}y",))],
+        )
+
+        assert jsonl.loads(jsonl.dumps(header, sections)) == (header, tuple(sections))
 
     def test_may_hold_no_sections(self):
         assert jsonl.loads(jsonl.dumps(HEADER, [])) == (HEADER, ())
@@ -101,6 +111,38 @@ class TestAMalformedSectionFile:
     )
     def test_is_refused(self, text):
         with pytest.raises(jsonl.MalformedSectionFileError):
+            jsonl.loads(text)
+
+    @pytest.mark.parametrize(
+        ("line", "field", "value", "message"),
+        [
+            pytest.param(0, "source", [], "source must be an object", id="source"),
+            pytest.param(0, "title", 5, "title must be a string", id="title"),
+            pytest.param(1, "level", "2", "level must be an integer", id="level"),
+            pytest.param(1, "level", True, "level must be an integer", id="bool-level"),
+            pytest.param(1, "topics", "ab", "topics must be an array", id="topics"),
+            pytest.param(1, "topics", [1], "topics item must be a string", id="item"),
+            pytest.param(1, "blocks", {}, "blocks must be an array", id="blocks"),
+            pytest.param(1, "meta", [], "meta must be an object", id="meta"),
+        ],
+    )
+    def test_refuses_a_field_of_the_wrong_shape(self, line, field, value, message):
+        lines = _lines()
+        lines[line] = {**lines[line], field: value}
+
+        text = _text(lines)
+
+        with pytest.raises(jsonl.MalformedSectionFileError, match=message):
+            jsonl.loads(text)
+
+    def test_refuses_block_lines_that_are_not_an_array(self):
+        lines = _lines()
+        block = {**lines[1]["blocks"][0], "lines": "hello"}
+        lines[1] = {**lines[1], "blocks": [block]}
+
+        text = _text(lines)
+
+        with pytest.raises(jsonl.MalformedSectionFileError, match="lines must be"):
             jsonl.loads(text)
 
     def test_is_never_written(self):

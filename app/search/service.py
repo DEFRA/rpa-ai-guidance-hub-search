@@ -6,7 +6,7 @@ import uuid
 from typing import Protocol
 
 from app.index import chunk_index
-from app.records import ids, models
+from app.internal_guidance.records import ids, models
 
 MAX_MATCHES = 1000
 MAX_TITLE_COVERS = 50

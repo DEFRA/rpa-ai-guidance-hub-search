@@ -4,7 +4,7 @@ import chonkie
 import pytest
 
 from app.indexing.prepare import blocks
-from app.records import models
+from app.internal_guidance.records import models
 
 Kind = models.BlockKind
 

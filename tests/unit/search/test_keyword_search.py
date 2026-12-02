@@ -5,7 +5,7 @@ import logging
 
 import pytest
 
-from app.records import models
+from app.internal_guidance.records import models
 from app.search import keyword_search, service
 from tests.fakes import chunk_index as fake_chunk_index
 from tests.support import chunks as fixtures

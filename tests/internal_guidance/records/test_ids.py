@@ -4,7 +4,7 @@ import uuid
 
 import pytest
 
-from app.records import ids
+from app.internal_guidance.records import ids
 from tests.support import chunks as fixtures
 
 Section = fixtures.Section

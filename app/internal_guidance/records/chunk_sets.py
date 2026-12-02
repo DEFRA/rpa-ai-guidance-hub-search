@@ -11,7 +11,7 @@ Stored as JSON Lines: a header line (the document header, the strategy and
 
 import dataclasses
 
-from app.records import ids, jsonl, models
+from app.internal_guidance.records import ids, jsonl, models
 
 SCHEMA_VERSION = 1
 

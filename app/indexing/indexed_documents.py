@@ -3,7 +3,7 @@
 import dataclasses
 from typing import Protocol
 
-from app.records import ids, models
+from app.internal_guidance.records import ids, models
 
 
 @dataclasses.dataclass(frozen=True)

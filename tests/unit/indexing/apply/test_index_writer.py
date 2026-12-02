@@ -7,7 +7,7 @@ import pytest
 from app.index import builds, tantivy_index
 from app.indexing import jobs
 from app.indexing.apply import document_applier, index_writer
-from app.records import chunk_sets, ids
+from app.internal_guidance.records import chunk_sets, ids
 from tests.fakes import builds as fake_builds
 from tests.fakes import chunk_set_store as fake_chunk_set_store
 from tests.fakes import section_store as fake_section_store

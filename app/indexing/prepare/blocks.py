@@ -15,7 +15,7 @@ from collections.abc import Sequence
 
 import chonkie
 
-from app.records import models, plain_text, tables
+from app.internal_guidance.records import models, plain_text, tables
 
 # Groups: indent, bullet, ordered delimiter. Items of one list share all three.
 _LIST_MARKER = re.compile(r"^(\s*)(?:([-*+])|\d+([.)]))\s+")

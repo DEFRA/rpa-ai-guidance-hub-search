@@ -7,7 +7,7 @@ import pydantic
 import pytest
 
 from app.indexing.prepare import guide_cms
-from app.records import ids, source_metadata
+from app.internal_guidance.records import ids, source_metadata
 from tests.support import guides
 
 RESPONSE = json.loads((guides.FIXTURES / "cms_guide.json").read_text())

@@ -10,7 +10,7 @@ from collections.abc import Sequence
 from typing import Protocol
 
 from app.indexing import jobs
-from app.records import models
+from app.internal_guidance.records import models
 
 
 @dataclasses.dataclass(frozen=True)

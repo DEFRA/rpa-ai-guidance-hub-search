@@ -4,7 +4,7 @@ import asyncio
 
 from app.indexing import jobs
 from app.indexing.prepare import guide_content, guide_markdown, sources
-from app.records import source_metadata
+from app.internal_guidance.records import source_metadata
 
 
 class GuideSource:

@@ -4,7 +4,7 @@ import datetime as dt
 
 from app.indexing import jobs
 from app.ingestion import models as ingestion_models
-from app.records import ids
+from app.internal_guidance.records import ids
 from tests.support import guides
 
 TIME = dt.datetime(2026, 11, 12, 10, tzinfo=dt.UTC)

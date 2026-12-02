@@ -6,7 +6,7 @@ import uuid
 import pytest
 
 from app.indexing.prepare import guide_markdown, packed_chunking, sectioning
-from app.records import ids, models, source_metadata
+from app.internal_guidance.records import ids, models, source_metadata
 from tests.support import guides
 
 NESTED = """# Claims Guidance

@@ -14,7 +14,13 @@ from app.indexing.prepare import (
     packed_chunking,
     sources,
 )
-from app.records import chunk_sets, ids, jsonl, models, source_metadata
+from app.internal_guidance.records import (
+    chunk_sets,
+    ids,
+    jsonl,
+    models,
+    source_metadata,
+)
 from tests.fakes import chunk_set_store as fake_chunk_set_store
 from tests.fakes import guide_content as fake_guide_content
 from tests.fakes import section_store as fake_section_store

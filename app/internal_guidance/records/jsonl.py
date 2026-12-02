@@ -11,7 +11,7 @@ import json
 from collections.abc import Sequence
 from typing import Any
 
-from app.records import ids, models
+from app.internal_guidance.records import ids, models
 
 SCHEMA_VERSION = 1
 

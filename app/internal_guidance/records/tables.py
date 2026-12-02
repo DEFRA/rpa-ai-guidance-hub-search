@@ -8,7 +8,7 @@ the guide page shows them: each item a line of its own, without its mark.
 
 import re
 
-from app.records import plain_text
+from app.internal_guidance.records import plain_text
 
 _DELIMITER = re.compile(r"^\|(?:\s*:?-+:?\s*\|)+\s*$")
 _BREAK = re.compile(r"<br\s*/?>")

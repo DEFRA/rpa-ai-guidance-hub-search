@@ -9,7 +9,7 @@ import json
 import os
 
 from app.indexing.prepare import guide_markdown, packed_chunking, sectioning
-from app.records import jsonl
+from app.internal_guidance.records import jsonl
 from tests.support import guides
 
 

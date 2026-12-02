@@ -21,7 +21,7 @@ from typing import Any
 
 import httpx2
 
-from app.records import models
+from app.internal_guidance.records import models
 
 DEFAULT_URL = "http://localhost:8085"
 TIMEOUT_SECONDS = 30

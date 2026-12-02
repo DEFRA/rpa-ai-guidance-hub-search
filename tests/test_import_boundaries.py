@@ -23,15 +23,25 @@ FORBIDDEN = {
         "app.ingestion",
         "app.search",
         "app.index",
-        "app.records",
+        "app.internal_guidance.records",
         "app.matching",
     },
     "indexing/prepare": {"app.index", "app.indexing.apply"},
     "indexing/apply": {"app.indexing.prepare"},
     "search": {"app.indexing"},
     "index": {"app.indexing", "app.search"},
-    "matching": {"app.indexing", "app.search", "app.index", "app.records"},
-    "records": {"app.indexing", "app.search", "app.index", "app.matching"},
+    "matching": {
+        "app.indexing",
+        "app.search",
+        "app.index",
+        "app.internal_guidance.records",
+    },
+    "internal_guidance/records": {
+        "app.indexing",
+        "app.search",
+        "app.index",
+        "app.matching",
+    },
 }
 
 
