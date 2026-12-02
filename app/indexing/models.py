@@ -152,7 +152,9 @@ def from_job(
             )
             return GuideVersionPreparedV1(
                 specversion=cloudevents.SPEC_VERSION,
-                id=_event_id(GUIDE_VERSION_PREPARED, prepared, job.occurred_at),
+                id=_event_id(
+                    GUIDE_VERSION_PREPARED, prepared, job.occurred_at, job.content_hash
+                ),
                 source=PREPARATION_SOURCE,
                 type=GUIDE_VERSION_PREPARED,
                 subject=_subject(prepared),
@@ -182,9 +184,15 @@ def _event_id(
     event_type: str,
     data: GuideVersionPreparedDataV1 | GuideVersionRemovalRequestedDataV1,
     time: dt.datetime,
+    content_hash: str = "",
 ) -> str:
     content = json.dumps(
-        [event_type, data.model_dump(mode="json", by_alias=True), time.isoformat()],
+        [
+            event_type,
+            data.model_dump(mode="json", by_alias=True),
+            time.isoformat(),
+            content_hash,
+        ],
         sort_keys=True,
     )
 

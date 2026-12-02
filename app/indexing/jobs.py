@@ -2,9 +2,10 @@
 
 `IndexJob` asks for a version to be prepared: read, sectioned and chunked.
 Preparing it produces an `ApplyJob`, which asks for the staged chunks to be
-written to the index. The two run as separate steps so that, later, any number
-of workers can prepare while a single writer applies. `RemoveJob` asks the
-same writer to take a version out of the index.
+written to the index. The two run as separate steps, so any number of workers
+prepare while a single writer applies (`ingestion.preparation`, then
+`apply.index_writer`). `RemoveJob` asks the same writer to take a version out
+of the index.
 """
 
 import dataclasses
@@ -53,6 +54,8 @@ class ApplyJob:
     `ChunkSetStore`) rather than carrying the chunks. `strategy` is the
     strategy that made them, so the apply step can refuse chunks its index
     wasn't built for. `occurred_at` is copied from the `IndexJob`.
+    `content_hash` identifies the staged chunks, so two updates of one version
+    with the same `occurred_at` but different content are different jobs.
     """
 
     document_id: ids.DocumentId
@@ -61,6 +64,7 @@ class ApplyJob:
     occurred_at: dt.datetime
     strategy: str
     chunk_set_key: str
+    content_hash: str = ""
 
     def __post_init__(self) -> None:
         _require_aware(self.occurred_at)
