@@ -12,10 +12,10 @@ from typing import Annotated
 import fastapi
 
 from app.entrypoints.http import dependencies
+from app.entrypoints.http.search_v1 import schemas
 from app.index import chunk_index
 from app.records import ids, models, section_store
 from app.search import document_matches, keyword_search, service
-from app.search.v1 import schemas
 
 router = fastapi.APIRouter(prefix="/v1", tags=["search"])
 
