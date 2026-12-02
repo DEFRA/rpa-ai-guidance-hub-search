@@ -2,7 +2,7 @@
 
 from typing import Protocol
 
-from app.indexing import jobs
+from app.internal_guidance.indexing import jobs
 
 
 class ApplyDispatcher(Protocol):

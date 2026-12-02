@@ -7,8 +7,8 @@ import jsonschema
 import pydantic
 import pytest
 
-from app.indexing import models as indexing_models
 from app.ingestion import models as ingestion_models
+from app.internal_guidance.indexing import models as indexing_models
 from scripts import export_asyncapi
 from tests.support import events
 

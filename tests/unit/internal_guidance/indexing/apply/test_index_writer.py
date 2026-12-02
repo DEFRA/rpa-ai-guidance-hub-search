@@ -4,9 +4,9 @@ import uuid
 
 import pytest
 
-from app.indexing import jobs
-from app.indexing.apply import document_applier, index_writer
 from app.internal_guidance.index import builds, tantivy_index
+from app.internal_guidance.indexing import jobs
+from app.internal_guidance.indexing.apply import document_applier, index_writer
 from app.internal_guidance.records import chunk_sets, ids
 from tests.fakes import builds as fake_builds
 from tests.fakes import chunk_set_store as fake_chunk_set_store

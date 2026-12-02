@@ -33,8 +33,8 @@ from typing import TYPE_CHECKING
 
 from app import config as app_config
 from app.common import mongo
-from app.indexing import jobs
 from app.internal_guidance.index import builds, chunk_index, index_schema, tantivy_index
+from app.internal_guidance.indexing import jobs
 from app.internal_guidance.records import chunk_set_store, chunk_sets, ids
 
 if TYPE_CHECKING:

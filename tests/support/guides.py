@@ -4,7 +4,7 @@ import datetime as dt
 import pathlib
 import uuid
 
-from app.indexing import jobs
+from app.internal_guidance.indexing import jobs
 from app.internal_guidance.records import ids, models
 
 FIXTURES = (

@@ -2,8 +2,8 @@
 
 import asyncio
 
-from app.indexing import jobs
-from app.indexing.prepare import sources
+from app.internal_guidance.indexing import jobs
+from app.internal_guidance.indexing.prepare import sources
 from app.internal_guidance.intake import guide_content, guide_markdown
 from app.internal_guidance.records import source_metadata
 

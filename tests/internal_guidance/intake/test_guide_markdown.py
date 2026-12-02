@@ -5,7 +5,7 @@ import uuid
 
 import pytest
 
-from app.indexing.prepare import packed_chunking, sectioning
+from app.internal_guidance.indexing.prepare import packed_chunking, sectioning
 from app.internal_guidance.intake import guide_markdown
 from app.internal_guidance.records import ids, models, source_metadata
 from tests.support import guides
