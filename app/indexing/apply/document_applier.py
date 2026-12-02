@@ -181,6 +181,7 @@ class Published:
 
     build_id: builds.BuildId | None
     errors: tuple[Exception | None, ...]
+    changed: tuple[bool, ...] = ()
 
 
 PublishAll = Callable[[Sequence[jobs.WriteJob]], Awaitable[Published]]
@@ -208,19 +209,23 @@ async def publish_all(
         applier = applier_for(directory)
         changed = False
         errors: list[Exception | None] = []
+        each_changed: list[bool] = []
 
         for job in batch:
             try:
-                changed = await _write(applier, job) or changed
+                did_change = await _write(applier, job)
             except IndexWriteError:
                 raise
             except Exception as error:  # raised to the job's caller
                 errors.append(error)
+                each_changed.append(False)
             else:
                 errors.append(None)
+                each_changed.append(did_change)
+                changed = did_change or changed
 
         build_id = await index_builds.publish(directory, base) if changed else None
-        return Published(build_id, tuple(errors))
+        return Published(build_id, tuple(errors), tuple(each_changed))
 
 
 async def publish(

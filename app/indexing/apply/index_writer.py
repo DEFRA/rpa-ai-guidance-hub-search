@@ -26,21 +26,33 @@ class IndexWriter:
         published = await self._publish_all(batch)
         outcomes: list[Exception | None] = []
 
-        for job, raised in zip(batch, published.errors, strict=True):
-            outcomes.append(raised or await self._after(job))
+        changed = published.changed or (True,) * len(batch)
+
+        for job, raised, did_change in zip(
+            batch, published.errors, changed, strict=True
+        ):
+            outcomes.append(raised or await self._after(job, changed=did_change))
 
         return outcomes
 
-    async def _after(self, job: jobs.WriteJob) -> Exception | None:
-        """Deletes a removed version's staged files."""
-        if not isinstance(job, jobs.RemoveJob):
-            return None
+    async def _after(self, job: jobs.WriteJob, *, changed: bool) -> Exception | None:
+        """Deletes a removed version's staged files, and those of a skipped apply.
 
+        An apply is skipped when its version was removed or superseded. Its
+        chunks may have been staged after the removal cleaned up, so they are
+        deleted here too; they can always be prepared again.
+        """
         try:
-            await self._sections.delete(job.document_id, job.version_id)
-            await self._chunk_sets.delete(
-                self._strategy, job.document_id, job.version_id
-            )
+            match job:
+                case jobs.RemoveJob():
+                    await self._sections.delete(job.document_id, job.version_id)
+                    await self._chunk_sets.delete(
+                        self._strategy, job.document_id, job.version_id
+                    )
+                case jobs.ApplyJob() if not changed:
+                    await self._chunk_sets.delete(
+                        job.strategy, job.document_id, job.version_id
+                    )
         except Exception as error:  # fails only this job
             return error
 

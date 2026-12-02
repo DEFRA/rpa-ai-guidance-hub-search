@@ -88,7 +88,7 @@ components:
             versionId: 0199b8a2-0000-7000-8000-00000000f002
           datacontenttype: application/json
           dataschema: urn:defra:rpa-ai-guidance-hub-search:events:guide-version-prepared:v1
-          id: d9da2d50-0343-5875-a996-60f0a46dbbf1
+          id: 4036cbc9-392f-5643-a3a8-1ba548b19cd1
           source: /rpa-ai-guidance-hub-search/preparation
           specversion: '1.0'
           subject: documents/0199b8a2-0000-7000-8000-00000000f001/versions/0199b8a2-0000-7000-8000-00000000f002
@@ -140,7 +140,7 @@ components:
             versionId: 0199b8a2-0000-7000-8000-00000000f002
           datacontenttype: application/json
           dataschema: urn:defra:rpa-ai-guidance-hub-search:events:guide-version-removal-requested:v1
-          id: 1ea73cb6-c62e-5f70-bd8e-fc666603b145
+          id: 7489e767-6023-5e25-b183-5c8d1a3cb78f
           source: /rpa-ai-guidance-hub-search/preparation
           specversion: '1.0'
           subject: documents/0199b8a2-0000-7000-8000-00000000f001/versions/0199b8a2-0000-7000-8000-00000000f002

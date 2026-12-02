@@ -7,6 +7,7 @@ chunk set; preparing never touches the index. Wiring lives in `from_config`.
 """
 
 import asyncio
+import hashlib
 import logging
 from collections.abc import Mapping
 from typing import TYPE_CHECKING
@@ -93,6 +94,7 @@ class DocumentPreparer:
             occurred_at=header.occurred_at,
             strategy=self._strategy.name,
             chunk_set_key=key,
+            content_hash=hashlib.sha256(chunk_sets.dumps(staged).encode()).hexdigest(),
         )
 
 

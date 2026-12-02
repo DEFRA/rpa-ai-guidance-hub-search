@@ -54,6 +54,8 @@ class ApplyJob:
     `ChunkSetStore`) rather than carrying the chunks. `strategy` is the
     strategy that made them, so the apply step can refuse chunks its index
     wasn't built for. `occurred_at` is copied from the `IndexJob`.
+    `content_hash` identifies the staged chunks, so two updates of one version
+    with the same `occurred_at` but different content are different jobs.
     """
 
     document_id: ids.DocumentId
@@ -62,6 +64,7 @@ class ApplyJob:
     occurred_at: dt.datetime
     strategy: str
     chunk_set_key: str
+    content_hash: str = ""
 
     def __post_init__(self) -> None:
         _require_aware(self.occurred_at)

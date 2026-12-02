@@ -557,7 +557,9 @@ class TestPublish:
             [_remove(), _remove()], index_builds, applier_for
         )
 
-        assert published == document_applier.Published(None, (None, None))
+        assert published == document_applier.Published(
+            None, (None, None), (False, False)
+        )
         assert await index_builds.active_build() == removed
 
     async def test_publishes_from_config(self, mocker, tmp_path):

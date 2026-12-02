@@ -20,8 +20,9 @@ OTHER_VERSION_ID = ids.VersionId(uuid.UUID("0199b8a2-0000-7000-8000-00000000f003
 class FakePublish:
     """Stands in for `publish_all`: records each batch, answers with `errors`."""
 
-    def __init__(self, errors=None, raises=None):
+    def __init__(self, errors=None, raises=None, changed=()):
         self.batches = []
+        self._changed = tuple(changed)
         self._errors = errors
         self._raises = raises
 
@@ -32,7 +33,9 @@ class FakePublish:
             raise self._raises
 
         errors = self._errors or [None] * len(batch)
-        return document_applier.Published(build_id=None, errors=tuple(errors))
+        return document_applier.Published(
+            build_id=None, errors=tuple(errors), changed=self._changed
+        )
 
 
 class FailingDelete(fake_chunk_set_store.InMemoryChunkSetStore):
@@ -220,3 +223,26 @@ class TestRetries:
         assert first == [None, None]
         assert again == [None, None]
         assert await _indexed_version(index_builds, tmp_path / "check") is None
+
+
+class TestSkippedApply:
+    async def test_deletes_the_chunks_staged_for_a_skipped_apply(self):
+        sections = fake_section_store.InMemorySectionStore()
+        staged = fake_chunk_set_store.InMemoryChunkSetStore()
+        skipped = await _stage(sections, staged)
+
+        outcomes = await _writer(FakePublish(changed=[False]), staged, sections).write(
+            [skipped]
+        )
+
+        assert outcomes == [None]
+        assert await staged.get(skipped.chunk_set_key) is None
+
+    async def test_keeps_the_chunks_of_an_applied_job(self):
+        sections = fake_section_store.InMemorySectionStore()
+        staged = fake_chunk_set_store.InMemoryChunkSetStore()
+        applied = await _stage(sections, staged)
+
+        await _writer(FakePublish(changed=[True]), staged, sections).write([applied])
+
+        assert await staged.get(applied.chunk_set_key) is not None

@@ -2,6 +2,7 @@
 
 import asyncio
 import contextvars
+import dataclasses
 
 import pytest
 
@@ -62,3 +63,14 @@ class TestSqsApplyDispatcher:
 
         (message,) = sqs_support.receive_now(moto_sqs, index_sync_url)
         assert indexing_models.loads(message["Body"]).cdprequestid is None
+
+    async def test_gives_updates_with_different_content_different_dedup_ids(
+        self, moto_sqs, index_sync_url, dispatcher
+    ):
+        original = events.apply_job()
+
+        await dispatcher.dispatch(dataclasses.replace(original, content_hash="a"))
+        await dispatcher.dispatch(dataclasses.replace(original, content_hash="b"))
+
+        messages = sqs_support.receive_now(moto_sqs, index_sync_url)
+        assert len(messages) == 2
