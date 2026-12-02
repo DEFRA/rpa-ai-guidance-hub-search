@@ -1,12 +1,9 @@
 """The indexing queue, as the ingestion routes send guide events to it."""
 
 import asyncio
-from typing import TYPE_CHECKING, Annotated, Protocol
+from typing import TYPE_CHECKING, Protocol
 
-import fastapi
-
-from app import config as app_config
-from app.common import cloudevents, sqs
+from app.common import cloudevents
 from app.ingestion import models
 
 if TYPE_CHECKING:
@@ -41,15 +38,3 @@ def _strings(values: dict[str, str]) -> dict[str, MessageAttributeValueTypeDef]:
         name: {"DataType": "String", "StringValue": value}
         for name, value in values.items()
     }
-
-
-def get_indexing_queue(
-    config: app_config.Config,
-    client: sqs.Client,
-) -> IndexingQueue:
-    """FastAPI dependency: the indexing queue the ingestion routes send to."""
-    return SqsIndexingQueue(client, config.search_indexing_sqs_queue_url)
-
-
-IndexingQueueDep = Annotated[IndexingQueue, fastapi.Depends(get_indexing_queue)]
-"""Injects the indexing queue into a FastAPI route."""

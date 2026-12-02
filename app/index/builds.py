@@ -36,15 +36,13 @@ import pathlib
 import uuid
 from collections.abc import Callable
 from concurrent import futures
-from typing import TYPE_CHECKING, Annotated, NewType, Protocol
+from typing import TYPE_CHECKING, NewType, Protocol
 
-import fastapi
 import pymongo
 from boto3.s3 import transfer
 from pymongo import errors as pymongo_errors
 
 from app import config as app_config
-from app.common import mongo, s3
 from app.index import index_schema
 
 if TYPE_CHECKING:
@@ -257,13 +255,11 @@ class MongoActiveBuild:
 
 
 def get_index_build_service(
-    database: Annotated[
-        pymongo.asynchronous.database.AsyncDatabase, fastapi.Depends(mongo.get_db)
-    ],
-    config: app_config.Config,
-    client: s3.Client,
+    database: pymongo.asynchronous.database.AsyncDatabase,
+    config: app_config.AppConfig,
+    client: S3Client,
 ) -> IndexBuildService:
-    """FastAPI dependency; also called directly with a database outside requests."""
+    """The build service over this database and bucket."""
     version = index_schema.SCHEMA_VERSION
 
     return IndexBuildService(

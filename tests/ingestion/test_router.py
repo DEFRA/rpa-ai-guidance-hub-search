@@ -8,7 +8,7 @@ import pytest
 
 from app import config as app_config
 from app.entrypoints import fastapi as entrypoint
-from app.ingestion import event_queue
+from app.entrypoints.http import dependencies
 from app.ingestion import models as ingestion_models
 from tests.support import guides
 
@@ -50,7 +50,7 @@ def queue():
 
 def _client(queue, mode=app_config.IngestionMode.HTTP):
     app = entrypoint.create_app(mode)
-    app.dependency_overrides[event_queue.get_indexing_queue] = lambda: queue
+    app.dependency_overrides[dependencies.get_indexing_queue] = lambda: queue
     return fastapi.testclient.TestClient(app)
 
 

@@ -28,10 +28,9 @@ full".
 """
 
 from logging import getLogger
-from typing import TYPE_CHECKING, Annotated
+from typing import TYPE_CHECKING
 
 import boto3
-import fastapi
 from botocore import exceptions as botocore_exceptions
 from botocore.config import Config
 
@@ -51,7 +50,7 @@ _DENIED = frozenset({"AccessDenied", "403"})
 client: S3Client | None = None
 
 
-def get_s3_client(config: app_config.Config) -> S3Client:
+def get_s3_client(config: app_config.AppConfig) -> S3Client:
     """The process's one client, built from the config of the first call."""
     global client
 
@@ -76,10 +75,6 @@ def get_s3_client(config: app_config.Config) -> S3Client:
         )
 
     return client
-
-
-Client = Annotated["S3Client", fastapi.Depends(get_s3_client)]
-"""Injects the shared client into a FastAPI route or dependency."""
 
 
 def is_missing(error: botocore_exceptions.ClientError) -> bool:
