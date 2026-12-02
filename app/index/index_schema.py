@@ -13,7 +13,7 @@ import dataclasses
 import enum
 from collections.abc import Mapping, Sequence
 
-from app.records import ids, models
+from app.internal_guidance.records import ids, models
 
 SCHEMA_VERSION = 5
 

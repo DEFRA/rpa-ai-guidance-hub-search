@@ -2,7 +2,7 @@
 
 import pytest
 
-from app.records import jsonl, section_store
+from app.internal_guidance.records import jsonl, section_store
 from tests.support import chunks as fixtures
 
 BUCKET = "search-store"

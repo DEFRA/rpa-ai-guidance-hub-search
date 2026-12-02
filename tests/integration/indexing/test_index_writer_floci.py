@@ -13,7 +13,7 @@ from app.entrypoints import queue_consumers
 from app.entrypoints.http import dependencies
 from app.index import builds, index_schema, tantivy_index
 from app.ingestion import event_queue
-from app.records import chunk_sets, jsonl, models
+from app.internal_guidance.records import chunk_sets, jsonl, models
 from tests.fakes import builds as fake_builds
 from tests.support import events, guides
 from tests.support import sqs as sqs_support

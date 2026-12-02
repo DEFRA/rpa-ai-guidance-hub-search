@@ -10,7 +10,7 @@ from app.entrypoints.http import dependencies
 from app.entrypoints.http.v1.ingestion import schemas
 from app.indexing.prepare import guide_cms, guide_content
 from app.ingestion import event_queue, models
-from app.records import ids
+from app.internal_guidance.records import ids
 
 logger = logging.getLogger(__name__)
 

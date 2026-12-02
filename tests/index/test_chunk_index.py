@@ -3,7 +3,7 @@
 import pytest
 
 from app.index import chunk_index
-from app.records import models
+from app.internal_guidance.records import models
 
 STATUSES = frozenset(models.DocumentStatus)
 

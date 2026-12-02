@@ -5,7 +5,7 @@ from collections.abc import Sequence
 from app.index import index_schema
 from app.indexing import jobs
 from app.indexing.apply import document_applier
-from app.records import chunk_set_store, section_store
+from app.internal_guidance.records import chunk_set_store, section_store
 
 
 class IndexWriter:

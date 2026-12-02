@@ -11,7 +11,7 @@ of the index.
 import dataclasses
 import datetime as dt
 
-from app.records import ids, models
+from app.internal_guidance.records import ids, models
 
 
 def _require_aware(occurred_at: dt.datetime) -> None:

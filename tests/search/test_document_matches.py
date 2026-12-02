@@ -12,7 +12,7 @@ import uuid
 import pytest
 
 from app.indexing.prepare import guide_markdown, sectioning
-from app.records import ids, models
+from app.internal_guidance.records import ids, models
 from app.search import document_matches, service
 from tests.fakes import chunk_index as fake_chunk_index
 from tests.fakes import section_store as fake_section_store

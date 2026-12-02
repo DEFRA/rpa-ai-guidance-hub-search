@@ -6,7 +6,7 @@ from typing import ClassVar
 
 import pytest
 
-from app.records import ids, models, source_metadata
+from app.internal_guidance.records import ids, models, source_metadata
 from tests.support import chunks as fixtures
 
 HEADER = fixtures.header()
@@ -77,10 +77,10 @@ class TestADocumentHeaderAsStored:
         class PageMetadata:
             SOURCE_TYPE: ClassVar[str] = "govuk_page"
 
-        other = PageMetadata()
+        page_metadata = PageMetadata()
 
         with pytest.raises(ValueError, match="'guide' documents"):
-            dataclasses.replace(HEADER, source=other)
+            dataclasses.replace(HEADER, source=page_metadata)
 
     def test_ignores_fields_it_does_not_know(self):
         stored = {**HEADER.to_record(), "summary": "Not a field."}

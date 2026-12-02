@@ -35,7 +35,7 @@ from app import config as app_config
 from app.common import mongo
 from app.index import builds, chunk_index, index_schema, tantivy_index
 from app.indexing import jobs
-from app.records import chunk_set_store, chunk_sets, ids
+from app.internal_guidance.records import chunk_set_store, chunk_sets, ids
 
 if TYPE_CHECKING:
     from types_boto3_s3 import S3Client

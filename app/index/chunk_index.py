@@ -5,8 +5,8 @@ import uuid
 from collections.abc import Sequence
 from typing import Protocol
 
+from app.internal_guidance.records import ids, models
 from app.matching import word_match
-from app.records import ids, models
 
 MAX_LIMIT = 1000
 

@@ -12,7 +12,7 @@ Tokens are whitespace-separated words (`models.token_count`).
 
 from collections.abc import Sequence
 
-from app.records import models
+from app.internal_guidance.records import models
 
 MAX_TOKENS = 800
 

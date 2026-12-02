@@ -13,8 +13,8 @@ Only exact matches (`word_match.find`): a page marks words that are there.
 import logging
 
 from app.index import chunk_index
+from app.internal_guidance.records import ids, models, section_store, tables
 from app.matching import word_match
-from app.records import ids, models, section_store, tables
 from app.search import service
 
 logger = logging.getLogger(__name__)

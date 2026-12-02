@@ -9,7 +9,7 @@ import urllib.parse
 from collections.abc import Mapping, Sequence
 
 from app.indexing.prepare import sources
-from app.records import ids, models, plain_text
+from app.internal_guidance.records import ids, models, plain_text
 
 _DEFAULT_PORTS = {"http": 80, "https": 443}
 

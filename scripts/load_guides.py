@@ -46,7 +46,7 @@ from app.common import mongo, s3
 from app.indexing import jobs
 from app.indexing.apply import document_applier
 from app.indexing.prepare import document_preparer
-from app.records import ids, models
+from app.internal_guidance.records import ids, models
 
 logger = logging.getLogger("load_guides")
 

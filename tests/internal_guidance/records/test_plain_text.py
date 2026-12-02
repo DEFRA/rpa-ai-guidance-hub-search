@@ -2,7 +2,7 @@
 
 import pytest
 
-from app.records import plain_text
+from app.internal_guidance.records import plain_text
 
 
 class TestStripInline:

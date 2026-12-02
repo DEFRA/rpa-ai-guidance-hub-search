@@ -12,7 +12,7 @@ from app.common import cloudevents
 from app.indexing import jobs
 from app.indexing.prepare import guide_content, guide_source
 from app.ingestion import models as ingestion_models
-from app.records import models, source_metadata
+from app.internal_guidance.records import models, source_metadata
 from tests.support import events, guides
 
 FIXTURES = pathlib.Path(__file__).parent / "fixtures"

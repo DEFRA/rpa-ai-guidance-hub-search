@@ -23,7 +23,12 @@ from app.indexing.prepare import (
     sectioning,
     sources,
 )
-from app.records import chunk_set_store, chunk_sets, models, section_store
+from app.internal_guidance.records import (
+    chunk_set_store,
+    chunk_sets,
+    models,
+    section_store,
+)
 
 if TYPE_CHECKING:
     from types_boto3_s3 import S3Client

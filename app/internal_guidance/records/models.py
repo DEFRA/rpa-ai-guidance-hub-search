@@ -19,7 +19,7 @@ import uuid
 from collections.abc import Mapping
 from typing import Any
 
-from app.records import fields, ids, source_metadata
+from app.internal_guidance.records import fields, ids, source_metadata
 
 type JsonValue = (
     str | int | float | bool | None | list[JsonValue] | dict[str, JsonValue]

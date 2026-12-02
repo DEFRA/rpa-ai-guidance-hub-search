@@ -6,7 +6,7 @@ import hashlib
 import pytest
 
 from app.index import index_schema
-from app.records import ids, models
+from app.internal_guidance.records import ids, models
 from tests.support import chunks as fixtures
 
 HEADER, CHUNKS = fixtures.document([fixtures.Section("4.2.1 Concurrent claims", 3)])

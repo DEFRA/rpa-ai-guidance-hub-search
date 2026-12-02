@@ -4,7 +4,7 @@ import pytest
 
 from app import config as app_config
 from app.common import mongo
-from app.records import models
+from app.internal_guidance.records import models
 from scripts import index_document
 from tests.support import guides
 

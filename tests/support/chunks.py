@@ -10,7 +10,7 @@ import re
 import uuid
 from collections.abc import Sequence
 
-from app.records import ids, models, source_metadata
+from app.internal_guidance.records import ids, models, source_metadata
 
 DOCUMENT_ID = ids.DocumentId(uuid.UUID("0199b8a2-0000-7000-8000-000000000001"))
 VERSION_ID = ids.VersionId(uuid.UUID("0199b8a2-0000-7000-8000-000000000002"))

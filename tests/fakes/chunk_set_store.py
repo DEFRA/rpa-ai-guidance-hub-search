@@ -1,6 +1,6 @@
 """In-memory `ChunkSetStore`."""
 
-from app.records import chunk_sets, ids, models
+from app.internal_guidance.records import chunk_sets, ids, models
 
 
 class InMemoryChunkSetStore:

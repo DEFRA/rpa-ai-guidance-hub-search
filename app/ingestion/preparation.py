@@ -23,8 +23,8 @@ from app.common import cloudevents, s3
 from app.indexing import dispatch, stages
 from app.indexing.prepare import guide_content, sources
 from app.ingestion import models
-from app.records import ids
-from app.records import models as record_models
+from app.internal_guidance.records import ids
+from app.internal_guidance.records import models as record_models
 
 if TYPE_CHECKING:
     from types_boto3_s3 import S3Client

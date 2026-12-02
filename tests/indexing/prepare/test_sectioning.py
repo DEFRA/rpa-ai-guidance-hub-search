@@ -3,7 +3,7 @@
 import pytest
 
 from app.indexing.prepare import sectioning, sources
-from app.records import ids, models
+from app.internal_guidance.records import ids, models
 from tests.support import chunks as fixtures
 
 HEADER = fixtures.header()

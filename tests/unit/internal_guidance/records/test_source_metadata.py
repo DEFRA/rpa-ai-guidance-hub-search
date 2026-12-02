@@ -2,7 +2,7 @@
 
 import pytest
 
-from app.records import models, source_metadata
+from app.internal_guidance.records import models, source_metadata
 
 GUIDE = source_metadata.GuideMetadata(
     version_number="2.1",

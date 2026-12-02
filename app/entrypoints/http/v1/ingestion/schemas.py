@@ -9,8 +9,8 @@ from pydantic import alias_generators
 
 from app.indexing.prepare import guide_cms
 from app.ingestion import models
-from app.records import ids
-from app.records import models as record_models
+from app.internal_guidance.records import ids
+from app.internal_guidance.records import models as record_models
 
 INLINE_CONTENT_REFUSED = "inline content is no longer accepted; send contentUrl"
 TITLE_MISSING = "send title, or metadata.guideTitle"

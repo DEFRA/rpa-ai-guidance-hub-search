@@ -38,7 +38,7 @@ from app.indexing.apply import document_applier, index_writer
 from app.indexing.prepare import document_preparer
 from app.ingestion import models as ingestion_models
 from app.ingestion import preparation
-from app.records import chunk_set_store, section_store
+from app.internal_guidance.records import chunk_set_store, section_store
 
 if TYPE_CHECKING:
     from types_boto3_s3 import S3Client

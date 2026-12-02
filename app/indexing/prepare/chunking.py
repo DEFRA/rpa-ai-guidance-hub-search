@@ -10,7 +10,7 @@ changes.
 from collections.abc import Sequence
 from typing import Protocol
 
-from app.records import models
+from app.internal_guidance.records import models
 
 
 class ChunkingStrategy(Protocol):

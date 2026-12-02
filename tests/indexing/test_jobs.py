@@ -6,7 +6,7 @@ import datetime as dt
 import pytest
 
 from app.indexing import jobs
-from app.records import models
+from app.internal_guidance.records import models
 from tests.support import guides
 
 

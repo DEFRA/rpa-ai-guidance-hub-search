@@ -10,7 +10,7 @@ from pydantic import alias_generators
 
 from app.common import cloudevents
 from app.indexing import jobs
-from app.records import ids, models
+from app.internal_guidance.records import ids, models
 
 GROUP_ID = "index-writer"
 

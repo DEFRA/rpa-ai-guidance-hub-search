@@ -18,7 +18,7 @@ from typing import Annotated
 import pydantic
 from pydantic import alias_generators
 
-from app.records import ids, source_metadata
+from app.internal_guidance.records import ids, source_metadata
 
 
 def _uuid7(value: uuid.UUID) -> uuid.UUID:

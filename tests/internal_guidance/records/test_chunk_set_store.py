@@ -4,7 +4,7 @@ import uuid
 
 import pytest
 
-from app.records import chunk_set_store, chunk_sets, ids, models
+from app.internal_guidance.records import chunk_set_store, chunk_sets, ids, models
 from tests.support import chunks as fixtures
 
 BUCKET = "search-store"

@@ -18,7 +18,7 @@ import dataclasses
 from collections.abc import Mapping
 from typing import Any, ClassVar
 
-from app.records import fields
+from app.internal_guidance.records import fields
 
 
 @dataclasses.dataclass(frozen=True)

@@ -5,7 +5,7 @@ import json
 
 import pytest
 
-from app.records import chunk_sets, models
+from app.internal_guidance.records import chunk_sets, models
 from tests.support import chunks as fixtures
 
 HEADER, CHUNKS = fixtures.document(

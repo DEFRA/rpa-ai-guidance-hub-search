@@ -33,8 +33,8 @@ from typing import Any
 import tantivy
 
 from app.index import chunk_index, index_schema, tantivy_schema
+from app.internal_guidance.records import ids, models
 from app.matching import title_cover, title_match, word_match
-from app.records import ids, models
 
 WRITER_HEAP_BYTES = 50_000_000
 

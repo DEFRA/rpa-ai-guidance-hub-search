@@ -12,7 +12,13 @@ from app.indexing.prepare import (
     guide_source,
     packed_chunking,
 )
-from app.records import chunk_set_store, chunk_sets, jsonl, models, section_store
+from app.internal_guidance.records import (
+    chunk_set_store,
+    chunk_sets,
+    jsonl,
+    models,
+    section_store,
+)
 from tests.support import guides
 
 
