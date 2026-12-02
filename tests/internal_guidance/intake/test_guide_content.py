@@ -2,7 +2,7 @@
 
 import pytest
 
-from app.indexing.prepare import guide_content
+from app.internal_guidance.intake import guide_content
 from tests.support import guides
 
 URL = guides.job().content_url

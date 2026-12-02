@@ -4,14 +4,9 @@ import pytest
 import tantivy
 
 from app.indexing.apply import document_applier
-from app.indexing.prepare import (
-    document_preparer,
-    guide_content,
-    guide_markdown,
-    guide_source,
-    packed_chunking,
-)
+from app.indexing.prepare import document_preparer, packed_chunking
 from app.internal_guidance.index import tantivy_index, tantivy_schema
+from app.internal_guidance.intake import guide_content, guide_markdown, guide_source
 from app.internal_guidance.records import (
     chunk_set_store,
     chunk_sets,

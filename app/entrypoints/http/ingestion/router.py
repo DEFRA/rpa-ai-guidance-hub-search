@@ -8,8 +8,8 @@ import fastapi
 from app.common import tracing
 from app.entrypoints.http import dependencies
 from app.entrypoints.http.ingestion import schemas
-from app.indexing.prepare import guide_cms, guide_content
 from app.ingestion import event_queue, models
+from app.internal_guidance.intake import guide_cms, guide_content
 from app.internal_guidance.records import ids
 
 logger = logging.getLogger(__name__)

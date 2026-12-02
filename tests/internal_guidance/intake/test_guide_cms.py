@@ -6,7 +6,7 @@ import uuid
 import pydantic
 import pytest
 
-from app.indexing.prepare import guide_cms
+from app.internal_guidance.intake import guide_cms
 from app.internal_guidance.records import ids, source_metadata
 from tests.support import guides
 
