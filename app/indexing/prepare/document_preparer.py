@@ -14,15 +14,8 @@ from typing import TYPE_CHECKING
 
 from app import config as app_config
 from app.indexing import jobs
-from app.indexing.prepare import (
-    chunking,
-    guide_content,
-    guide_markdown,
-    guide_source,
-    packed_chunking,
-    sectioning,
-    sources,
-)
+from app.indexing.prepare import chunking, packed_chunking, sectioning, sources
+from app.internal_guidance.intake import guide_content, guide_markdown, guide_source
 from app.internal_guidance.records import (
     chunk_set_store,
     chunk_sets,

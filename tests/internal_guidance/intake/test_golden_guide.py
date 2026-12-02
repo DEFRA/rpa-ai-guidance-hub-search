@@ -8,7 +8,8 @@ import dataclasses
 import json
 import os
 
-from app.indexing.prepare import guide_markdown, packed_chunking, sectioning
+from app.indexing.prepare import packed_chunking, sectioning
+from app.internal_guidance.intake import guide_markdown
 from app.internal_guidance.records import jsonl
 from tests.support import guides
 

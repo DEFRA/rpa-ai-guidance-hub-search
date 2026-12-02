@@ -32,6 +32,12 @@ FORBIDDEN = {
     "indexing/prepare": {"app.internal_guidance.index", "app.indexing.apply"},
     "indexing/apply": {"app.indexing.prepare"},
     "search": {"app.indexing"},
+    "internal_guidance/intake": {
+        "app.internal_guidance.index",
+        "app.search",
+        "app.indexing.apply",
+        "app.ingestion",
+    },
     "internal_guidance/index": {"app.indexing", "app.search"},
     "matching": {
         "app.indexing",

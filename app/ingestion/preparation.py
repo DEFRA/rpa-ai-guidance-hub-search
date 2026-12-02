@@ -21,8 +21,9 @@ from botocore import exceptions as botocore_exceptions
 
 from app.common import cloudevents, s3
 from app.indexing import dispatch, stages
-from app.indexing.prepare import guide_content, sources
+from app.indexing.prepare import sources
 from app.ingestion import models
+from app.internal_guidance.intake import guide_content
 from app.internal_guidance.records import ids
 from app.internal_guidance.records import models as record_models
 

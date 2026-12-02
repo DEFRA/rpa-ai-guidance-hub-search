@@ -9,7 +9,12 @@ from pydantic import alias_generators
 
 from app.common import cloudevents
 from app.indexing import jobs
-from app.indexing.prepare import guide_cms, guide_content, guide_markdown, guide_source
+from app.internal_guidance.intake import (
+    guide_cms,
+    guide_content,
+    guide_markdown,
+    guide_source,
+)
 from app.internal_guidance.records import ids, models
 
 if TYPE_CHECKING:

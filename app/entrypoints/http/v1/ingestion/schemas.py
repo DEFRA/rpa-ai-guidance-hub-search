@@ -7,8 +7,8 @@ from typing import Any, Literal, Self
 import pydantic
 from pydantic import alias_generators
 
-from app.indexing.prepare import guide_cms
 from app.ingestion import models
+from app.internal_guidance.intake import guide_cms
 from app.internal_guidance.records import ids
 from app.internal_guidance.records import models as record_models
 
