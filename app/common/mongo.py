@@ -1,7 +1,5 @@
 from logging import getLogger
-from typing import Annotated
 
-import fastapi
 import pymongo
 
 from app import config as app_config
@@ -13,7 +11,7 @@ client: pymongo.AsyncMongoClient | None = None
 db: pymongo.asynchronous.database.AsyncDatabase | None = None
 
 
-async def get_mongo_client(config: app_config.Config) -> pymongo.AsyncMongoClient:
+async def get_mongo_client(config: app_config.AppConfig) -> pymongo.AsyncMongoClient:
     """The process's one client, built from the config of the first call."""
     global client
     if client is None:
@@ -40,8 +38,8 @@ async def get_mongo_client(config: app_config.Config) -> pymongo.AsyncMongoClien
 
 
 async def get_db(
-    client: Annotated[pymongo.AsyncMongoClient, fastapi.Depends(get_mongo_client)],
-    config: app_config.Config,
+    client: pymongo.AsyncMongoClient,
+    config: app_config.AppConfig,
 ) -> pymongo.asynchronous.database.AsyncDatabase:
     global db
     if db is None:

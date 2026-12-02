@@ -11,9 +11,8 @@ from typing import Annotated
 
 import fastapi
 
-from app import config as app_config
-from app.common import s3
-from app.index import active_index, chunk_index
+from app.entrypoints.http import dependencies
+from app.index import chunk_index
 from app.records import ids, models, section_store
 from app.search import document_matches, keyword_search, service
 from app.search.v1 import schemas
@@ -30,9 +29,7 @@ class Grouping(enum.StrEnum):
 
 
 def get_search_service(
-    index: Annotated[
-        chunk_index.ChunkIndex, fastapi.Depends(active_index.get_chunk_index)
-    ],
+    index: dependencies.ChunkIndex,
 ) -> service.SearchService:
     return keyword_search.KeywordSearch(index)
 
@@ -135,11 +132,9 @@ async def search(
 
 
 def get_match_finder(
-    index: Annotated[
-        chunk_index.ChunkIndex, fastapi.Depends(active_index.get_chunk_index)
-    ],
-    config: app_config.Config,
-    client: s3.Client,
+    index: dependencies.ChunkIndex,
+    config: dependencies.Config,
+    client: dependencies.S3,
 ) -> document_matches.DocumentMatchFinder:
     return document_matches.DocumentMatchFinder(
         index,
