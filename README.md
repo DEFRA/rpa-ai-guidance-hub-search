@@ -408,9 +408,36 @@ both forms.
 
 ## Custom Cloudwatch Metrics
 
-Uses the [aws embedded metrics library](https://github.com/awslabs/aws-embedded-metrics-python). An example can be found in `metrics.py`
+`app/common/metrics.py` sends metrics in the Embedded Metric Format (EMF) through the
+[aws embedded metrics library](https://github.com/awslabs/aws-embedded-metrics-python),
+with the same calls as the UI's `@defra/cdp-metrics`: `counter`, `millis`, `gauge` and
+`timer`. Sending a metric never raises.
 
-In order to make this library work in the environments, the environment variable `AWS_EMF_ENVIRONMENT=local` is set in the app config. This tells the library to use the local cloudwatch agent that has been configured in CDP, and uses the environment variables set up in CDP `AWS_EMF_AGENT_ENDPOINT`, `AWS_EMF_LOG_GROUP_NAME`, `AWS_EMF_LOG_STREAM_NAME`, `AWS_EMF_NAMESPACE`, `AWS_EMF_SERVICE_NAME`
+`create_app` turns sending on or off from `ENABLE_METRICS` (`metrics.configure`); when
+it is off, every call does nothing, so callers never check. Where metrics go is set by
+the library's `AWS_EMF_*` variables, which CDP sets; `AWS_EMF_ENVIRONMENT=local` writes
+them to stdout.
+
+Nothing in a route or handler knows about metrics. Requests are timed by a middleware
+(`metrics_middleware`), and each queue's messages by the consumer's hooks
+(`queue_consumers.hooks`). To time or count something else, call `metrics.millis` or
+`metrics.counter` where it happens.
+
+| Metric | Unit | Dimensions | When |
+|---|---|---|---|
+| `RequestDuration` | Milliseconds | `Route`, `Method` | Time to answer each request, sent once the response is complete; `/health` and requests no route matched are not sent |
+| `MessageDuration` | Milliseconds | `Queue` | Time from a message's receipt until it is acknowledged |
+| `MessageFailed` | Count | `Queue` | Messages whose handling failed |
+
+| Dimension | Values | Meaning |
+|---|---|---|
+| `Route` | each route's path template, e.g. `/v1/search` | The route that answered |
+| `Method` | `GET`, `PUT`, `DELETE` | The HTTP method |
+| `Queue` | `indexing`, `index_sync` | The queue a message came from |
+
+Keep each dimension's values few: never a term, user, document or version id. Usage
+(how many searches, and how many find nothing) is the UI's to count, and a duration's
+sample count gives the rate.
 
 ## Pipelines
 

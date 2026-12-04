@@ -21,28 +21,47 @@ def config():
 
 
 class TestHooks:
-    def test_count_nothing_without_metrics(self, config):
-        off = config.model_copy(update={"enable_metrics": False})
-
-        assert queue_consumers.hooks(off).on_processing_error is None
-
-    async def test_count_each_failed_message_with_metrics(self, mocker, config):
+    async def test_count_each_failed_message_by_queue(self, mocker):
         counter = mocker.patch("app.common.metrics.counter")
-        on = config.model_copy(update={"enable_metrics": True})
 
-        hook = queue_consumers.hooks(on).on_processing_error
+        hook = queue_consumers.hooks("indexing").on_processing_error
         await hook(
             RuntimeError("failed"),
             [_message(events.deleted(), "m-1"), _message(events.deleted(), "m-2")],
         )
 
-        counter.assert_called_once_with(queue_consumers.FAILED_METRIC, 2)
+        counter.assert_called_once_with(
+            queue_consumers.FAILED_METRIC, 2, {"Queue": "indexing"}
+        )
 
-    async def test_log_each_failure_with_metrics(
-        self, mocker, config, moto_sqs, caplog
-    ):
+    async def test_time_each_acknowledged_message_by_queue(self, mocker):
+        millis = mocker.patch("app.common.metrics.millis")
+        subject = queue_consumers.hooks("index_sync")
+        item = _message(events.deleted(), "m-1")
+
+        await subject.on_message_received(item)
+        await subject.on_message_processed(item)
+
+        millis.assert_called_once()
+        name, elapsed, dimensions = millis.call_args.args
+        assert name == queue_consumers.DURATION_METRIC
+        assert elapsed >= 0
+        assert dimensions == {"Queue": "index_sync"}
+
+    async def test_do_not_time_a_message_that_failed(self, mocker):
+        mocker.patch("app.common.metrics.counter")
+        millis = mocker.patch("app.common.metrics.millis")
+        subject = queue_consumers.hooks("indexing")
+        item = _message(events.deleted(), "m-1")
+
+        await subject.on_message_received(item)
+        await subject.on_processing_error(RuntimeError("failed"), [item])
+        await subject.on_message_processed(item)
+
+        millis.assert_not_called()
+
+    async def test_log_each_failure(self, mocker, moto_sqs, caplog):
         counter = mocker.patch("app.common.metrics.counter")
-        on = config.model_copy(update={"enable_metrics": True})
         queue_url = moto_sqs.create_queue(QueueName="indexing")["QueueUrl"]
         sent = moto_sqs.send_message(QueueUrl=queue_url, MessageBody="a")
 
@@ -51,7 +70,10 @@ class TestHooks:
             raise RuntimeError(msg)
 
         subject = consumers.build(
-            queue_url, client=moto_sqs, handler=fail, hooks=queue_consumers.hooks(on)
+            queue_url,
+            client=moto_sqs,
+            handler=fail,
+            hooks=queue_consumers.hooks("indexing"),
         )
 
         with caplog.at_level(logging.ERROR, logger=queue_consumers.__name__):
