@@ -5,7 +5,7 @@ import pytest
 from app import config as app_config
 from app.common import mongo
 from app.internal_guidance.records import models
-from scripts import index_document
+from scripts import index_guide
 from tests.support import guides
 
 URL = guides.job().content_url
@@ -64,7 +64,7 @@ class TestIndexDocument:
     @pytest.mark.usefixtures("mongo_client")
     @pytest.mark.parametrize("status", list(models.DocumentStatus))
     def test_prepares_one_job_then_applies_it(self, preparer, publish, status, mocker):
-        index_document.main(_args(status.value))
+        index_guide.main(_args(status.value))
 
         (job,), _ = preparer.prepare.await_args
 
@@ -87,7 +87,7 @@ class TestIndexDocument:
         args = _args()
 
         with pytest.raises(RuntimeError, match="boom"):
-            index_document.main(args)
+            index_guide.main(args)
 
         publish.assert_not_awaited()
 
@@ -102,7 +102,7 @@ class TestIndexDocument:
         args = _args()
 
         with pytest.raises(RuntimeError, match="boom"):
-            index_document.main(args)
+            index_guide.main(args)
 
         mongo_client.close.assert_awaited_once()
 
@@ -110,7 +110,7 @@ class TestIndexDocument:
     def test_runs_without_a_mongo_client(self, publish, monkeypatch):
         monkeypatch.setattr(mongo, "client", None)
 
-        index_document.main(_args())
+        index_guide.main(_args())
 
         publish.assert_awaited_once()
 
@@ -128,4 +128,4 @@ class TestIndexDocument:
         args[args.index(flag) + 1] = value
 
         with pytest.raises(SystemExit):
-            index_document.main(args)
+            index_guide.main(args)

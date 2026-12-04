@@ -57,7 +57,7 @@ For local development - see [instructions below](#local-development).
 
 | Variable | Description | Default |
 | --- | --- | --- |
-| `INGESTION_MODE` | `http` mounts the [ingestion routes](#api-endpoints) for the CMS to push document versions to; `s3` leaves them out. The queue consumers and the `index-document` script work in both. | `http` |
+| `INGESTION_MODE` | `http` mounts the [ingestion routes](#api-endpoints) for the CMS to push document versions to; `s3` leaves them out. The queue consumers and the `index-guide` script work in both. | `http` |
 | `INDEX_REFRESH_INTERVAL_SECONDS` | How often each replica checks MongoDB for a newer active index build and swaps it in. | `60` |
 | `SEARCH_INDEXING_SQS_QUEUE_URL` | The indexing queue: guide events to prepare (CloudEvents; see [Indexing](#indexing)). Standard. | required |
 | `SEARCH_INDEX_SYNC_SQS_QUEUE_URL` | The index sync queue: jobs for the index's single writer. Must be FIFO. | required |
@@ -197,15 +197,15 @@ The content must already be in the managed-docs bucket.
 # content the API has stored in S3
 aws --endpoint-url http://localhost:4566 s3 cp guide.md \
     s3://rpa-ai-guidance-hub-managed-docs/<doc>/<ver>/content.md
-uv run task send-document --document-id <uuid7> --version-id <uuid7> \
+uv run task send-guide --document-id <uuid7> --version-id <uuid7> \
     --title "Claims Guidance" \
     --content-url s3://rpa-ai-guidance-hub-managed-docs/<doc>/<ver>/content.md
 
 # remove the version
-uv run task send-document --document-id <uuid7> --version-id <uuid7> --delete
+uv run task send-guide --document-id <uuid7> --version-id <uuid7> --delete
 ```
 
-See [`scripts/README.md`](scripts/README.md) for `index-document`, which indexes a
+See [`scripts/README.md`](scripts/README.md) for `index-guide`, which indexes a
 version from S3 without the HTTP routes.
 
 ### Testing

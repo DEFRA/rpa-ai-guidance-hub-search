@@ -14,7 +14,7 @@ class IngestionMode(enum.StrEnum):
 
     `http` mounts the ingestion routes, for the CMS to push to. `s3` leaves them
     out, and documents arrive only through the indexing queue and the
-    `index-document` CLI. The queue consumers run in both modes.
+    `index-guide` CLI. The queue consumers run in both modes.
     """
 
     HTTP = "http"
