@@ -31,14 +31,14 @@ from app.common import cloudevents, metrics, tracing
 from app.common.sqs_consumer import config as consumer_config
 from app.common.sqs_consumer import consumer, errors, message
 from app.common.sqs_consumer import hooks as consumer_hooks
-from app.index import builds
-from app.indexing import index_sync, jobs, stages
-from app.indexing import models as indexing_models
-from app.indexing.apply import document_applier, index_writer
-from app.indexing.prepare import document_preparer
-from app.ingestion import models as ingestion_models
-from app.ingestion import preparation
-from app.records import chunk_set_store, section_store
+from app.internal_guidance.index import builds
+from app.internal_guidance.indexing import index_sync, jobs, stages
+from app.internal_guidance.indexing import models as indexing_models
+from app.internal_guidance.indexing.apply import document_applier, index_writer
+from app.internal_guidance.indexing.prepare import document_preparer
+from app.internal_guidance.ingestion import models as ingestion_models
+from app.internal_guidance.ingestion import preparation
+from app.internal_guidance.records import chunk_set_store, section_store
 
 if TYPE_CHECKING:
     from types_boto3_s3 import S3Client

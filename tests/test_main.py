@@ -55,7 +55,9 @@ def test_lifespan(mocker):
     )
     database = mocker.MagicMock()
     mocker.patch("app.common.mongo.get_db", mocker.AsyncMock(return_value=database))
-    index_builds = mocker.patch("app.index.builds.get_index_build_service")
+    index_builds = mocker.patch(
+        "app.internal_guidance.index.builds.get_index_build_service"
+    )
     mocker.patch("app.common.s3.get_s3_client", return_value=mocker.sentinel.s3)
     mocker.patch("app.common.sqs.get_sqs_client", return_value=mocker.sentinel.sqs)
     indexing_queue = mocker.patch(
@@ -66,7 +68,9 @@ def test_lifespan(mocker):
         "app.entrypoints.queue_consumers.index_sync_queue",
         return_value=mocker.MagicMock(),
     )
-    load = mocker.patch("app.index.active_index.load", mocker.AsyncMock())
+    load = mocker.patch(
+        "app.internal_guidance.index.active_index.load", mocker.AsyncMock()
+    )
 
     stopped = asyncio.Event()
 
@@ -78,7 +82,7 @@ def test_lifespan(mocker):
             raise
 
     poll_mock = mocker.patch(
-        "app.index.active_index.poll", mocker.Mock(side_effect=poll)
+        "app.internal_guidance.index.active_index.poll", mocker.Mock(side_effect=poll)
     )
 
     config = app.config.get_config()

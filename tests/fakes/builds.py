@@ -3,7 +3,7 @@
 import pathlib
 import uuid
 
-from app.index import builds
+from app.internal_guidance.index import builds
 
 
 class InMemoryBuildStore:
