@@ -7,8 +7,7 @@ import fastapi.testclient
 import pytest
 
 import app.entrypoints.fastapi
-from app import config as app_config
-from app.common import log_utils, metrics
+from app.common import log_utils
 from app.index import active_index
 from app.records import models
 from app.search import document_matches, service
@@ -388,83 +387,3 @@ class TestDocumentMatches:
             "Bloggs" in record.getMessage() or "Bloggs" in str(vars(record))
             for record in service_records
         )
-
-
-class TestMetrics:
-    """Each search is timed by index, retrieval and kind."""
-
-    @pytest.fixture
-    def millis(self, mocker):
-        return mocker.patch.object(metrics, "millis")
-
-    @pytest.fixture
-    def metrics_on(self, client):
-        on = app_config.get_config().model_copy(update={"enable_metrics": True})
-        client.app.dependency_overrides[app_config.get_config] = lambda: on
-        return client
-
-    @pytest.mark.parametrize(
-        ("params", "kind"),
-        [
-            pytest.param({"q": "land"}, "words", id="words"),
-            pytest.param({"q": "land", "group": "document"}, "documents", id="docs"),
-            pytest.param({"title": "claims"}, "titles", id="titles"),
-        ],
-    )
-    def test_times_each_search_by_kind(self, metrics_on, millis, params, kind):
-        response = metrics_on.get("/v1/search", params=params)
-
-        assert response.status_code == 200
-        by_kind, across_kinds = millis.await_args_list
-        assert by_kind.args[0] == across_kinds.args[0] == router.DURATION_METRIC
-        assert by_kind.args[1] == across_kinds.args[1] >= 0
-        assert by_kind.args[2] == {
-            "Index": "internal-guidance",
-            "Retrieval": "keyword",
-            "Kind": kind,
-        }
-        assert across_kinds.args[2] == {
-            "Index": "internal-guidance",
-            "Retrieval": "keyword",
-        }
-
-    def test_times_a_search_with_too_many_matches(self, metrics_on, millis, mocker):
-        mocker.patch.object(service, "MAX_MATCHES", 0)
-
-        metrics_on.get("/v1/search", params={"q": "land"})
-
-        assert millis.await_args_list[0].args[2]["Kind"] == "words"
-
-    def test_times_nothing_for_a_bad_request(self, metrics_on, millis):
-        response = metrics_on.get("/v1/search")
-
-        assert response.status_code == 422
-        millis.assert_not_awaited()
-
-    def test_times_nothing_without_metrics(self, client, millis):
-        off = app_config.get_config().model_copy(update={"enable_metrics": False})
-        client.app.dependency_overrides[app_config.get_config] = lambda: off
-
-        client.get("/v1/search", params={"q": "land"})
-
-        millis.assert_not_awaited()
-
-    async def test_times_finding_matches_in_a_document(self, index, mocker):
-        millis = mocker.patch.object(metrics, "millis")
-        sections = fake_section_store.InMemorySectionStore()
-        await sections.put(
-            *fixtures.sections([Section("1 Overview", 1, ("Check the land.",))])
-        )
-        on = app_config.get_config().model_copy(update={"enable_metrics": True})
-        application = app.entrypoints.fastapi.create_app()
-        application.dependency_overrides[app_config.get_config] = lambda: on
-        application.dependency_overrides[router.get_match_finder] = lambda: (
-            document_matches.DocumentMatchFinder(index, sections)
-        )
-
-        response = fastapi.testclient.TestClient(application).get(
-            f"/v1/documents/{CLAIMS[0].document_id}/matches", params={"q": "land"}
-        )
-
-        assert response.status_code == 200
-        assert millis.await_args_list[0].args[2]["Kind"] == "matches"

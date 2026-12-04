@@ -413,38 +413,31 @@ both forms.
 with the same calls as the UI's `@defra/cdp-metrics`: `counter`, `millis`, `gauge` and
 `timer`. Sending a metric never raises.
 
-The helper doesn't read `ENABLE_METRICS`: the entry point that wires a metric in decides
-whether it is sent. Where metrics go is set by the library's `AWS_EMF_*` variables,
-which CDP sets; `AWS_EMF_ENVIRONMENT=local` writes them to stdout.
+`create_app` turns sending on or off from `ENABLE_METRICS` (`metrics.configure`); when
+it is off, every call does nothing, so callers never check. Where metrics go is set by
+the library's `AWS_EMF_*` variables, which CDP sets; `AWS_EMF_ENVIRONMENT=local` writes
+them to stdout.
+
+Nothing in a route or handler knows about metrics. Requests are timed by a middleware
+(`metrics_middleware`), and each queue's messages by the consumer's hooks
+(`queue_consumers.hooks`). To time or count something else, call `metrics.millis` or
+`metrics.counter` where it happens.
 
 | Metric | Unit | Dimensions | When |
 |---|---|---|---|
-| `SearchDuration` | Milliseconds | `Index`, `Retrieval`, `Kind`; and `Index`, `Retrieval` | Time to answer each search, sent by kind and across kinds (percentiles of separate series can't be combined); a refused request or a 404 is not timed |
-| `IndexJobDuration` | Milliseconds | `Index`, `Source`, `Operation` | Time to prepare one version, or its removal, until its job is on the index sync queue; the writer's publish is timed by `IndexPublishDuration` |
-| `IndexPublished` | Count | `Index`, `Retrieval`, `Changed` | Each batch published; `Changed=false` when it left the index unchanged |
-| `IndexPublishDuration` | Milliseconds | `Index`, `Retrieval` | Time for the index writer to publish each batch |
-| `IndexPublishBatchSize` | None | `Index`, `Retrieval` | Jobs in each batch |
+| `RequestDuration` | Milliseconds | `Route`, `Method` | Time to answer each request, sent once the response is complete; `/health` and requests no route matched are not sent |
+| `MessageDuration` | Milliseconds | `Queue` | Time from a message's receipt until it is acknowledged |
 | `MessageFailed` | Count | `Queue` | Messages whose handling failed |
 
-The dimensions are shared, so every metric about an index can be shown together:
-
-| Dimension | Values today | Meaning |
+| Dimension | Values | Meaning |
 |---|---|---|
-| `Index` | `internal-guidance` | The logical index |
-| `Retrieval` | `keyword` | How the index is searched and built |
-| `Source` | `guide` | The source type a job read (`SourceType`) |
-| `Kind` | `words`, `documents`, `titles`, `matches` | Which search was made |
-| `Operation` | `index`, `remove` | What a job did to the index |
+| `Route` | each route's path template, e.g. `/v1/search` | The route that answered |
+| `Method` | `GET`, `PUT`, `DELETE` | The HTTP method |
 | `Queue` | `indexing`, `index_sync` | The queue a message came from |
 
-A new index, retrieval style or source adds values, not metrics. Keep each
-dimension's values few: never a term, user, document or version id.
-
-They are all in the `AWS_EMF_NAMESPACE` namespace. Search times are sent after the
-response. They measure performance: usage (how many searches, and how many find
-nothing) is the UI's to count, and a duration's sample count gives the rate. The dev
-orchestrator's `dashboards/rpa-ai-guidance-hub-search/insights.json` shows them in
-Grafana, one row per index.
+Keep each dimension's values few: never a term, user, document or version id. Usage
+(how many searches, and how many find nothing) is the UI's to count, and a duration's
+sample count gives the rate.
 
 ## Pipelines
 

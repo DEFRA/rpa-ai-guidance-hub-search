@@ -1,8 +1,6 @@
 """Metrics for CDP: what each call hands the EMF library, and that a metric that
 cannot be sent never fails the caller."""
 
-from __future__ import annotations
-
 import json
 import logging
 
@@ -12,6 +10,11 @@ from aws_embedded_metrics.environment import environment_detector, local_environ
 from aws_embedded_metrics.logger import metrics_logger_factory
 
 from app.common import metrics
+
+
+@pytest.fixture(autouse=True)
+def metrics_on(monkeypatch):
+    monkeypatch.setattr(metrics, "_enabled", True)
 
 
 @pytest.fixture
@@ -56,6 +59,22 @@ class TestEmittingAMetric:
         await metrics.counter("IngestionFailed")
 
         metrics_logger.set_dimensions.assert_called_once_with({})
+
+
+class TestMetricsThatAreOff:
+    async def test_are_not_sent(self, metrics_logger):
+        metrics.configure(enabled=False)
+
+        await metrics.counter("MessageFailed")
+
+        metrics_logger.put_metric.assert_not_called()
+
+    async def test_are_sent_once_turned_on(self, metrics_logger):
+        metrics.configure(enabled=True)
+
+        await metrics.counter("MessageFailed")
+
+        metrics_logger.put_metric.assert_called_once()
 
 
 class TestAMetricThatCannotBeSent:
