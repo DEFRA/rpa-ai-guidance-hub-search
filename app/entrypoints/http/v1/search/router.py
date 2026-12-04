@@ -15,7 +15,7 @@ from app.entrypoints.http import dependencies
 from app.entrypoints.http.v1.search import schemas
 from app.internal_guidance.index import chunk_index
 from app.internal_guidance.records import ids, models, section_store
-from app.search import document_matches, keyword_search, service
+from app.internal_guidance.search import document_matches, keyword_search, service
 
 router = fastapi.APIRouter(prefix="/v1", tags=["search"])
 

@@ -15,8 +15,8 @@ A near hit shows its near matches; an exact hit, its exact ones.
 from collections.abc import Callable
 
 from app.internal_guidance.index import chunk_index
+from app.internal_guidance.search import service
 from app.matching import word_match
-from app.search import service
 
 LONGEST_SENTENCE = 300
 SENTENCE_REACH = 120

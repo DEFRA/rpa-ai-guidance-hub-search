@@ -8,7 +8,7 @@ import fastapi
 from app.common import tracing
 from app.entrypoints.http import dependencies
 from app.entrypoints.http.v1.ingestion import schemas
-from app.ingestion import event_queue, models
+from app.internal_guidance.ingestion import event_queue, models
 from app.internal_guidance.intake import guide_cms, guide_content
 from app.internal_guidance.records import ids
 

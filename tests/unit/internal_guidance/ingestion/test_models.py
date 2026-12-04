@@ -9,8 +9,8 @@ import pydantic
 import pytest
 
 from app.common import cloudevents
-from app.ingestion import models as ingestion_models
 from app.internal_guidance.indexing import jobs
+from app.internal_guidance.ingestion import models as ingestion_models
 from app.internal_guidance.intake import guide_content, guide_source
 from app.internal_guidance.records import models, source_metadata
 from tests.support import events, guides

@@ -14,8 +14,8 @@ import logging
 
 from app.internal_guidance.index import chunk_index
 from app.internal_guidance.records import ids, models, section_store, tables
+from app.internal_guidance.search import service
 from app.matching import word_match
-from app.search import service
 
 logger = logging.getLogger(__name__)
 

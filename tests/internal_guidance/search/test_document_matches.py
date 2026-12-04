@@ -1,6 +1,6 @@
 """Where words are in one document, by their place in a section's text.
 
-The cases are the guidance API's own (`tests/search/contract/test_guide_search.py`
+The cases are the guidance API's own (`tests/internal_guidance/search/contract/test_guide_search.py`
 on its RAI-209 branch): the hub places each match by these offsets, so the text
 they count in must be the hub's reading of the guide. Guides are read here as
 indexing reads them, so a change there that moves an offset fails here.
@@ -14,7 +14,7 @@ import pytest
 from app.internal_guidance.indexing.prepare import sectioning
 from app.internal_guidance.intake import guide_markdown
 from app.internal_guidance.records import ids, models
-from app.search import document_matches, service
+from app.internal_guidance.search import document_matches, service
 from tests.fakes import chunk_index as fake_chunk_index
 from tests.fakes import section_store as fake_section_store
 from tests.support import chunks as fixtures

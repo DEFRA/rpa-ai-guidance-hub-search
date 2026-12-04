@@ -2,8 +2,8 @@
 
 import pytest
 
-from app.ingestion import event_queue
-from app.ingestion import models as ingestion_models
+from app.internal_guidance.ingestion import event_queue
+from app.internal_guidance.ingestion import models as ingestion_models
 from tests.support import events
 from tests.support import sqs as sqs_support
 

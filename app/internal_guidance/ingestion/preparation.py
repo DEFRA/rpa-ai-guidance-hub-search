@@ -20,9 +20,9 @@ from typing import TYPE_CHECKING
 from botocore import exceptions as botocore_exceptions
 
 from app.common import cloudevents, s3
-from app.ingestion import models
 from app.internal_guidance.indexing import dispatch, stages
 from app.internal_guidance.indexing.prepare import sources
+from app.internal_guidance.ingestion import models
 from app.internal_guidance.intake import guide_content
 from app.internal_guidance.records import ids
 from app.internal_guidance.records import models as record_models
