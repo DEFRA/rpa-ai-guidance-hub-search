@@ -1,8 +1,8 @@
 """Keeps what a person typed out of logged URLs.
 
 `q` and `title` carry search text, which may hold anything, personal details
-included. Other parameters (`tag`, `limit`, `offset`, `group`) stay, as they
-help debugging.
+included. Other parameters (`tag`, `documentId`, `limit`, `size`, `offset`,
+`from`, `group`, `collapse`) stay, as they help debugging.
 """
 
 import urllib.parse
