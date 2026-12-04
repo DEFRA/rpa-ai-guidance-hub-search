@@ -74,8 +74,8 @@ openapi = "uv run python -m scripts.export_openapi"
 openapi-check = "uv run python -m scripts.export_openapi --check"
 asyncapi = "uv run python -m scripts.export_asyncapi"
 asyncapi-check = "uv run python -m scripts.export_asyncapi --check"
-index-document = "uv run --env-file .env python -m scripts.index_document"
-send-document = "uv run python -m scripts.send_document"
+index-guide = "uv run --env-file .env python -m scripts.index_guide"
+send-guide = "uv run python -m scripts.send_guide"
 test = "uv run task lint && uv run task typecheck && uv run coverage run -m pytest -vv && uv run coverage html && uv run coverage xml"
 
 [tool.pytest.ini_options]

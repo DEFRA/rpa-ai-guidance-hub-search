@@ -4,7 +4,7 @@
 For local development only: it helps you exercise indexing against local
 dependencies (floci, MongoDB). It is not how documents are indexed in CDP.
 
-    uv run task index-document --source-type guide --document-id G --version-id V \
+    uv run task index-guide --source-type guide --document-id G --version-id V \
         --status published --content-url s3://<bucket>/<G>/<V>/content.md
 
 The document is prepared: its sections are stored and its chunks staged in S3.
