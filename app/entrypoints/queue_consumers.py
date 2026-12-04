@@ -35,7 +35,7 @@ from app.internal_guidance.index import builds
 from app.internal_guidance.indexing import index_sync, jobs, stages
 from app.internal_guidance.indexing import models as indexing_models
 from app.internal_guidance.indexing.apply import document_applier, index_writer
-from app.internal_guidance.indexing.prepare import document_preparer
+from app.internal_guidance.indexing.prepare import document_preparer, sources
 from app.internal_guidance.ingestion import models as ingestion_models
 from app.internal_guidance.ingestion import preparation
 from app.internal_guidance.records import chunk_set_store, section_store
@@ -264,8 +264,8 @@ def hooks(queue: str) -> consumer_hooks.Hooks:
 def _preparer_for(
     config: app_config.AppConfig,
     client: S3Client,
-) -> Callable[[preparation.Readers], stages.Preparer]:
-    def preparer_for(readers: preparation.Readers) -> stages.Preparer:
-        return document_preparer.from_config(config, client, readers)
+) -> Callable[[sources.SourceReader], stages.Preparer]:
+    def preparer_for(reader: sources.SourceReader) -> stages.Preparer:
+        return document_preparer.from_config(config, client, reader)
 
     return preparer_for

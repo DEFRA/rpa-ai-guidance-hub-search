@@ -257,33 +257,3 @@ class TestCmsIds:
     )
     def test_are_told_from_other_uuids(self, value):
         assert not ids.is_uuid7(value)
-
-
-class TestMintedIds:
-    def test_are_deterministic(self):
-        assert ids.minted_id(NAMESPACE, "content", "en") == ids.minted_id(
-            NAMESPACE,
-            "content",
-            "en",
-        )
-
-    def test_are_uuid5(self):
-        assert ids.minted_id(NAMESPACE, "content", "en").version == 5  # noqa: PLR2004
-
-    @pytest.mark.parametrize(
-        "other",
-        [
-            pytest.param((NAMESPACE, "content", "cy"), id="another-part"),
-            pytest.param((NAMESPACE, "content:en"), id="joined-parts"),
-            pytest.param(
-                (uuid.UUID("0c9e7d6f-1a2b-4c3d-8e4f-5a6b7c8d9e0f"), "content", "en"),
-                id="another-namespace",
-            ),
-        ],
-    )
-    def test_differ_by_namespace_and_every_part(self, other):
-        assert ids.minted_id(*other) != ids.minted_id(NAMESPACE, "content", "en")
-
-    def test_need_a_part(self):
-        with pytest.raises(ValueError, match="part"):
-            ids.minted_id(NAMESPACE)

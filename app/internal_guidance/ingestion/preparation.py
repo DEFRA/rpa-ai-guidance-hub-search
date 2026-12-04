@@ -14,7 +14,7 @@ after any job queued before the removal has read them.
 import asyncio
 import contextlib
 import logging
-from collections.abc import AsyncIterator, Callable, Mapping
+from collections.abc import AsyncIterator, Callable
 from typing import TYPE_CHECKING
 
 from botocore import exceptions as botocore_exceptions
@@ -25,17 +25,13 @@ from app.internal_guidance.indexing.prepare import sources
 from app.internal_guidance.ingestion import models
 from app.internal_guidance.intake import guide_content
 from app.internal_guidance.records import ids
-from app.internal_guidance.records import models as record_models
 
 if TYPE_CHECKING:
     from types_boto3_s3 import S3Client
 
 logger = logging.getLogger(__name__)
 
-Readers = Mapping[record_models.SourceType, sources.SourceReader]
-
-
-VersionKey = tuple[ids.DocumentId, ids.VersionId | None]
+VersionKey = tuple[ids.DocumentId, ids.VersionId]
 
 
 class ContentBucketNotAllowedError(ValueError):
@@ -43,11 +39,7 @@ class ContentBucketNotAllowedError(ValueError):
 
 
 class VersionLocks:
-    """One lock per document version, kept only while something holds or wants it.
-
-    A source that mints its version ids while reading has no version id until
-    then, so its events share the document's `None` key.
-    """
+    """One lock per document version, kept only while something holds or wants it."""
 
     def __init__(self) -> None:
         self._locks: dict[VersionKey, tuple[asyncio.Lock, int]] = {}
@@ -56,7 +48,7 @@ class VersionLocks:
     async def hold(
         self,
         document_id: ids.DocumentId,
-        version_id: ids.VersionId | None,
+        version_id: ids.VersionId,
     ) -> AsyncIterator[None]:
         key = (document_id, version_id)
         lock, users = self._locks.get(key, (asyncio.Lock(), 0))
@@ -80,7 +72,7 @@ class VersionLocks:
 class PreparationWorker:
     def __init__(
         self,
-        preparer_for: Callable[[Readers], stages.Preparer],
+        preparer_for: Callable[[sources.SourceReader], stages.Preparer],
         dispatcher: dispatch.ApplyDispatcher,
         client: S3Client,
         content_bucket: str,
@@ -112,7 +104,7 @@ class PreparationWorker:
             raise ContentBucketNotAllowedError(msg)
 
         job = event.to_job()
-        preparer = self._preparer_for({job.source_type: event.to_reader(self._client)})
+        preparer = self._preparer_for(event.to_reader(self._client))
 
         async with self._versions.hold(job.document_id, job.version_id):
             try:
