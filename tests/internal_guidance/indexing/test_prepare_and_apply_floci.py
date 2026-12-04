@@ -11,7 +11,6 @@ from app.internal_guidance.records import (
     chunk_set_store,
     chunk_sets,
     jsonl,
-    models,
     section_store,
 )
 from tests.support import guides
@@ -30,12 +29,7 @@ def run(floci_s3, tmp_path):
     source = guide_content.S3ContentSource(client)
     staged = chunk_set_store.S3ChunkSetStore(client, bucket)
     preparer = document_preparer.DocumentPreparer(
-        readers={
-            models.SourceType.GUIDE: guide_source.GuideSource(
-                source,
-                guide_markdown.GuideMarkdownParser(),
-            ),
-        },
+        reader=guide_source.GuideSource(source, guide_markdown.GuideMarkdownParser()),
         sections=section_store.S3SectionStore(client, bucket),
         strategy=packed_chunking.PackedChunking(),
         chunk_sets=staged,

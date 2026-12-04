@@ -254,18 +254,16 @@ Inside `app/internal_guidance/`:
 
 - **`records/`** is the canonical, source-neutral model: a
   `DocumentHeader` per version (with the `url` a reader views it at, and
-  `source`, the source's own details typed per source type in
-  `source_metadata`: `GuideMetadata` today),
+  `source`, what the CMS says about the guide, `source_metadata.GuideMetadata`),
   `SectionRecord`s (whole sections, kept as blocks, with a section
   `content_hash`) and the `ChunkRecord`s a strategy derives from them. Sections
   are stored as `sections/{documentId}/{versionId}.jsonl`, and are what every
   rebuild starts from. A `ChunkSet` is one strategy's chunks of one version at
   one status, staged as `staged/{strategy}/{documentId}/{versionId}/{status}.jsonl`
   for the apply step.
-- **Ids**: every document and version id is a UUID. Guides use the CMS's
-  (always UUIDv7). A source without its own, such as GOV.UK content, mints
-  deterministic UUIDv5s under its own namespace (`ids.minted_id`), so the
-  same content always gets the same ids and sources never collide.
+- **Ids**: every document and version id is a UUID: the CMS's, always UUIDv7.
+  A future document type without UUIDs of its own mints them in its own
+  domain.
 - **`ingestion/`** is how guide versions arrive: the indexing queue's guide
   events (`models.py`) that the HTTP routes (`entrypoints/http/v1/ingestion/`)
   send (`event_queue.py`), and the preparation that handles each
@@ -350,7 +348,7 @@ mypy refuses one where another belongs:
 
 - **`DocumentId` and `VersionId`** are uuids. A guide's are the CMS's, always
   version 7 (time-ordered), and refused otherwise: a path id that isn't one is
-  answered with 422. A source without ids of its own mints them (`minted_id`).
+  answered with 422.
 - **`SectionId` and `ChunkId`** are `str`, hashed from what they identify unless
   the source supplies its own.
 

@@ -1,6 +1,5 @@
 """Preparing a job stores the version's sections and stages its chunks."""
 
-import dataclasses
 import uuid
 
 import pytest
@@ -10,20 +9,17 @@ from app.internal_guidance.index import index_schema
 from app.internal_guidance.indexing.prepare import (
     document_preparer,
     packed_chunking,
-    sources,
 )
 from app.internal_guidance.intake import guide_markdown, guide_source
 from app.internal_guidance.records import (
     chunk_sets,
     ids,
     jsonl,
-    models,
     source_metadata,
 )
 from tests.fakes import chunk_set_store as fake_chunk_set_store
 from tests.fakes import guide_content as fake_guide_content
 from tests.fakes import section_store as fake_section_store
-from tests.support import chunks as fixtures
 from tests.support import guides
 
 OTHER_DOCUMENT_ID = ids.DocumentId(uuid.UUID("0199b8a2-0000-7000-8000-00000000f0aa"))
@@ -50,18 +46,9 @@ def staged():
     return fake_chunk_set_store.InMemoryChunkSetStore()
 
 
-def _preparer(source, sections, staged, readers=None):
+def _preparer(source, sections, staged):
     return document_preparer.DocumentPreparer(
-        readers=(
-            {
-                models.SourceType.GUIDE: guide_source.GuideSource(
-                    source,
-                    guide_markdown.GuideMarkdownParser(),
-                ),
-            }
-            if readers is None
-            else readers
-        ),
+        reader=guide_source.GuideSource(source, guide_markdown.GuideMarkdownParser()),
         sections=sections,
         strategy=packed_chunking.PackedChunking(),
         chunk_sets=staged,
@@ -134,61 +121,6 @@ class TestPrepare:
 
         assert (sections.files, staged.sets) == ({}, {})
 
-    async def test_refuses_a_source_with_no_reader(self, source, sections, staged):
-        preparer = _preparer(source, sections, staged, readers={})
-
-        with pytest.raises(document_preparer.UnsupportedSourceError):
-            await preparer.prepare(guides.job())
-
-        assert (sections.files, staged.sets) == ({}, {})
-
-
-class MintingReader:
-    """A source with no version ids: it mints one from what it reads."""
-
-    NAMESPACE = uuid.UUID("6f2c1a8e-3b4d-4c5e-9f60-718293a4b5c6")
-
-    async def read(self, job):
-        version_id = ids.VersionId(
-            ids.minted_id(self.NAMESPACE, str(job.document_id), "content-hash"),
-        )
-
-        return sources.SourceDocument(
-            header=fixtures.header(document_id=job.document_id, version_id=version_id),
-            sections=[
-                sources.SourceSection(
-                    heading="Overview",
-                    section_number="1",
-                    level=1,
-                    anchor="1-overview",
-                    blocks=(fixtures.paragraph("Minted."),),
-                ),
-            ],
-        )
-
-
-class TestASourceThatMintsVersionIds:
-    async def test_hands_the_minted_id_to_apply(self, sections, staged):
-        preparer = _preparer(
-            None,
-            sections,
-            staged,
-            readers={models.SourceType.GUIDE: MintingReader()},
-        )
-        job = dataclasses.replace(guides.job(), version_id=None)
-
-        apply_job = await preparer.prepare(job)
-
-        minted = ids.minted_id(
-            MintingReader.NAMESPACE,
-            str(job.document_id),
-            "content-hash",
-        )
-
-        assert apply_job.version_id == minted
-        assert staged.sets[apply_job.chunk_set_key].header.version_id == minted
-        assert (job.document_id, minted) in sections.files
-
 
 class TestTheStrategy:
     def test_is_the_one_the_index_holds(self):
@@ -236,9 +168,7 @@ class TestFromConfig:
             content, guide_markdown.GuideMarkdownParser(), metadata
         )
 
-        preparer = document_preparer.from_config(
-            config, moto_s3, {models.SourceType.GUIDE: reader}
-        )
+        preparer = document_preparer.from_config(config, moto_s3, reader)
         await preparer.prepare(guides.job())
 
         stored = moto_s3.get_object(
