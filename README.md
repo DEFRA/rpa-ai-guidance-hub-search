@@ -363,6 +363,12 @@ mypy refuses one where another belongs:
 | `GET: /v1/search`               | Word search (`q`, optionally inside one document with `tag`, paged by `limit` and `offset`; `group=document` pages documents instead, each with its best `sections`) or title search (`title`); published documents only for now |
 | `PUT: /documents/{documentId}/versions/{versionId}` | Queue a version to be indexed (202). The body carries `contentUrl` (`s3://<managed-docs bucket>/…/content.md`), `status`, `occurredAt`, `versionNumber` and the CMS `metadata`. Inline `content` is refused (422): a whole document can be larger than a queue message. `status` must be `published` (the index holds one version per document, so anything else is refused with 422), and `metadata.guideTitle` is required: it is the indexed title, never the Markdown's `# ` line. A version older than the one indexed is skipped. 503 if the request could not be queued. `http` mode only. |
 | `DELETE: /documents/{documentId}/versions/{versionId}` | Queue a version's removal at every status (202): from the index if it is the version indexed, and its staged files. 503 if it could not be queued. `http` mode only. |
+| `GET: /v1/internal-guidance/search` | `GET /v1/search` with OpenSearch's names: `documentId` for `tag`, `collapse=documentId` for `group=document`, `size` and `from` for `limit` and `offset`. Same responses. |
+| `GET: /v1/internal-guidance/docs/{documentId}/matches` | Every place the words (`q`) are in the document's indexed version, as `GET /v1/documents/{documentId}/matches` |
+| `PUT: /v1/internal-guidance/docs/{documentId}` | `PUT /documents/{documentId}/versions/{versionId}` with the version in the body (`versionId`). `http` mode only. |
+| `DELETE: /v1/internal-guidance/docs/{documentId}?versionId=` | `DELETE /documents/{documentId}/versions/{versionId}` with the version in the query. `http` mode only. |
+
+Each index type gets routes of its own under `/v1/{index}` (`internal-guidance` today), named after OpenSearch's where they can be. The routes above them stay as they are for the callers that use them; both answer from the same code, and the newer ones' tests check that they answer the same.
 
 ## Indexing
 

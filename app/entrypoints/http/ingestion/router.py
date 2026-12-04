@@ -5,6 +5,7 @@ from typing import Annotated, Any
 
 import fastapi
 
+from app import config as app_config
 from app.common import tracing
 from app.entrypoints.http import dependencies
 from app.entrypoints.http.ingestion import schemas
@@ -41,24 +42,8 @@ async def index_version(
     config: dependencies.Config,
 ) -> schemas.Accepted:
     """Queue this version to be prepared, then indexed."""
-    bucket, _ = guide_content.parse_s3_url(body.content_url)
-
-    if bucket != config.managed_docs_s3_bucket:
-        raise fastapi.HTTPException(
-            fastapi.status.HTTP_422_UNPROCESSABLE_CONTENT,
-            f"contentUrl must be in the {config.managed_docs_s3_bucket} bucket",
-        )
-
-    event = body.to_event(
-        ids.DocumentId(document_id), ids.VersionId(version_id), _trace_id()
-    )
-    await _send(queue, event)
-
-    return schemas.Accepted(
-        document_id=event.document_id,
-        version_id=event.version_id,
-        status=body.status,
-        operation=schemas.Operation.INDEX,
+    return await queue_index(
+        ids.DocumentId(document_id), ids.VersionId(version_id), body, queue, config
     )
 
 
@@ -73,9 +58,45 @@ async def delete_version(
     queue: dependencies.IndexingQueue,
 ) -> schemas.Accepted:
     """Queue this version's removal, at every status, from the index and staged files."""
-    event = schemas.delete_event(
-        ids.DocumentId(document_id), ids.VersionId(version_id), _trace_id()
+    return await queue_removal(
+        ids.DocumentId(document_id), ids.VersionId(version_id), queue
     )
+
+
+async def queue_index(
+    document_id: ids.DocumentId,
+    version_id: ids.VersionId,
+    body: schemas.IndexRequest,
+    queue: event_queue.IndexingQueue,
+    config: app_config.AppConfig,
+) -> schemas.Accepted:
+    """Sends the version's guide event to the indexing queue; every PUT route's work."""
+    bucket, _ = guide_content.parse_s3_url(body.content_url)
+
+    if bucket != config.managed_docs_s3_bucket:
+        raise fastapi.HTTPException(
+            fastapi.status.HTTP_422_UNPROCESSABLE_CONTENT,
+            f"contentUrl must be in the {config.managed_docs_s3_bucket} bucket",
+        )
+
+    event = body.to_event(document_id, version_id, _trace_id())
+    await _send(queue, event)
+
+    return schemas.Accepted(
+        document_id=event.document_id,
+        version_id=event.version_id,
+        status=body.status,
+        operation=schemas.Operation.INDEX,
+    )
+
+
+async def queue_removal(
+    document_id: ids.DocumentId,
+    version_id: ids.VersionId,
+    queue: event_queue.IndexingQueue,
+) -> schemas.Accepted:
+    """Sends the version's deletion to the indexing queue; every DELETE route's work."""
+    event = schemas.delete_event(document_id, version_id, _trace_id())
     await _send(queue, event)
 
     return schemas.Accepted(
