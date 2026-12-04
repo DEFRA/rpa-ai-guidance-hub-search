@@ -13,6 +13,10 @@ from app.common import metrics, mongo, s3, sqs
 from app.entrypoints import queue_consumers
 from app.entrypoints.http import health, metrics_middleware, middleware
 from app.entrypoints.http.ingestion import router as ingestion_router
+from app.entrypoints.http.internal_guidance_v1 import docs as internal_guidance_docs
+from app.entrypoints.http.internal_guidance_v1 import (
+    search as internal_guidance_search,
+)
 from app.entrypoints.http.search_v1 import router as search_v1_router
 from app.internal_guidance.index import active_index, builds
 
@@ -86,9 +90,11 @@ def create_app(
     app.add_middleware(middleware.TraceIdMiddleware, header=config.tracing_header)
     app.include_router(health.router)
     app.include_router(search_v1_router.router)
+    app.include_router(internal_guidance_search.router)
 
     if ingestion_mode is app_config.IngestionMode.HTTP:
         app.include_router(ingestion_router.router)
+        app.include_router(internal_guidance_docs.router)
 
     return app
 

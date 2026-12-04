@@ -37,6 +37,82 @@
         "title": "Accepted",
         "type": "object"
       },
+      "Collapse": {
+        "description": "The field to collapse results on, as in OpenSearch's field collapsing.",
+        "enum": [
+          "documentId"
+        ],
+        "title": "Collapse",
+        "type": "string"
+      },
+      "DocIndexRequest": {
+        "description": "Index this published version, whose content is at `contentUrl`.",
+        "properties": {
+          "contentUrl": {
+            "pattern": "^s3://[^/?#]+/+[^/?#]",
+            "title": "Contenturl",
+            "type": "string"
+          },
+          "metadata": {
+            "$ref": "#/components/schemas/IndexMetadata"
+          },
+          "occurredAt": {
+            "format": "date-time",
+            "title": "Occurredat",
+            "type": "string"
+          },
+          "sourceType": {
+            "const": "guide",
+            "title": "Sourcetype",
+            "type": "string"
+          },
+          "status": {
+            "const": "published",
+            "title": "Status",
+            "type": "string"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "minLength": 1,
+                "pattern": "\\S",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          },
+          "versionId": {
+            "format": "uuid",
+            "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-7[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}$",
+            "title": "Versionid",
+            "type": "string"
+          },
+          "versionNumber": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Versionnumber"
+          }
+        },
+        "required": [
+          "sourceType",
+          "status",
+          "occurredAt",
+          "contentUrl",
+          "metadata",
+          "versionId"
+        ],
+        "title": "DocIndexRequest",
+        "type": "object"
+      },
       "DocumentMatchesResponse": {
         "description": "Where the words are in a document's indexed version, in each section\nholding them, in document order. Offsets are into a section's text as the\nhub reads it: its heading, then each line of its blocks on a line of its\nown, whitespace within a line as one space.",
         "properties": {
@@ -903,6 +979,338 @@
           }
         },
         "summary": "Where words are in one document",
+        "tags": [
+          "search"
+        ]
+      }
+    },
+    "/v1/internal-guidance/docs/{documentId}": {
+      "delete": {
+        "description": "Queue this version's removal, at every status, from the index and staged files.",
+        "operationId": "delete_doc_v1_internal_guidance_docs__documentId__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "documentId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-7[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}$",
+              "title": "Documentid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "versionId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-7[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}$",
+              "title": "Versionid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Accepted"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "503": {
+            "description": "The request could not be queued; send it again"
+          }
+        },
+        "summary": "Delete Doc",
+        "tags": [
+          "ingestion"
+        ]
+      },
+      "put": {
+        "description": "Queue this version to be prepared, then indexed.",
+        "operationId": "index_doc_v1_internal_guidance_docs__documentId__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "documentId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-7[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}$",
+              "title": "Documentid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DocIndexRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Accepted"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "503": {
+            "description": "The request could not be queued; send it again"
+          }
+        },
+        "summary": "Index Doc",
+        "tags": [
+          "ingestion"
+        ]
+      }
+    },
+    "/v1/internal-guidance/docs/{documentId}/matches": {
+      "get": {
+        "description": "Every match in the document's indexed version, for a page to mark.\n\n404 when no published version of the document is indexed.",
+        "operationId": "matches_v1_internal_guidance_docs__documentId__matches_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "documentId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Documentid",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Words to find, like Word's Find: any case, anywhere in a word, several words as one phrase; exact matches only",
+            "in": "query",
+            "name": "q",
+            "required": true,
+            "schema": {
+              "description": "Words to find, like Word's Find: any case, anywhere in a word, several words as one phrase; exact matches only",
+              "maxLength": 500,
+              "title": "Q",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocumentMatchesResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Where words are in one document",
+        "tags": [
+          "search"
+        ]
+      }
+    },
+    "/v1/internal-guidance/search": {
+      "get": {
+        "description": "Give exactly one of `q` (word search) or `title` (title search).",
+        "operationId": "search_v1_internal_guidance_search_get",
+        "parameters": [
+          {
+            "description": "Words to find, like Word's Find: any case, anywhere in a word, several words as one phrase",
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 500,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Words to find, like Word's Find: any case, anywhere in a word, several words as one phrase",
+              "title": "Q"
+            }
+          },
+          {
+            "description": "A title to look up",
+            "in": "query",
+            "name": "title",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 500,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "A title to look up",
+              "title": "Title"
+            }
+          },
+          {
+            "description": "A document to search inside",
+            "in": "query",
+            "name": "documentId",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "A document to search inside",
+              "title": "Documentid"
+            }
+          },
+          {
+            "description": "`documentId` answers word search with a page of documents whose sections hold the words, each with its best sections, and the documents whose title the words cover; `size` and `from` then count documents",
+            "in": "query",
+            "name": "collapse",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/Collapse"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "`documentId` answers word search with a page of documents whose sections hold the words, each with its best sections, and the documents whose title the words cover; `size` and `from` then count documents",
+              "title": "Collapse"
+            }
+          },
+          {
+            "description": "With `collapse=documentId`: how many of each document's sections to give, best first",
+            "in": "query",
+            "name": "sections",
+            "required": false,
+            "schema": {
+              "default": 3,
+              "description": "With `collapse=documentId`: how many of each document's sections to give, best first",
+              "maximum": 20,
+              "minimum": 1,
+              "title": "Sections",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Results per page",
+            "in": "query",
+            "name": "size",
+            "required": false,
+            "schema": {
+              "default": 10,
+              "description": "Results per page",
+              "maximum": 1000,
+              "minimum": 1,
+              "title": "Size",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Results before the page",
+            "in": "query",
+            "name": "from",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "description": "Results before the page",
+              "minimum": 0,
+              "title": "From",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/WordSearchResponse"
+                    },
+                    {
+                      "$ref": "#/components/schemas/DocumentSearchResponse"
+                    },
+                    {
+                      "$ref": "#/components/schemas/TitleSearchResponse"
+                    }
+                  ],
+                  "title": "Response Search V1 Internal Guidance Search Get"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Search documents by words, or by title",
         "tags": [
           "search"
         ]
