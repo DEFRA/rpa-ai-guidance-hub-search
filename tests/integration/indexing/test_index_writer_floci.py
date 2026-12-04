@@ -10,6 +10,7 @@ import pytest
 from app import config as app_config
 from app.entrypoints import fastapi as entrypoint
 from app.entrypoints import queue_consumers
+from app.entrypoints.http import dependencies
 from app.index import builds, index_schema, tantivy_index
 from app.ingestion import event_queue
 from app.records import chunk_sets, jsonl, models
@@ -78,7 +79,7 @@ class TestIndexWriterAgainstFloci:
         config, s3_client, sqs_client, bucket, index_builds = stack
         app = entrypoint.create_app(app_config.IngestionMode.HTTP, config)
         app.dependency_overrides[app_config.get_config] = lambda: config
-        app.dependency_overrides[event_queue.get_indexing_queue] = lambda: (
+        app.dependency_overrides[dependencies.get_indexing_queue] = lambda: (
             event_queue.SqsIndexingQueue(
                 sqs_client, config.search_indexing_sqs_queue_url
             )

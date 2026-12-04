@@ -1,10 +1,9 @@
 """A shared SQS client, built like the S3 client."""
 
 import logging
-from typing import TYPE_CHECKING, Annotated
+from typing import TYPE_CHECKING
 
 import boto3
-import fastapi
 from botocore import config as botocore_config
 
 from app import config as app_config
@@ -21,7 +20,7 @@ ATTEMPTS = 2
 client: SQSClient | None = None
 
 
-def get_sqs_client(config: app_config.Config) -> SQSClient:
+def get_sqs_client(config: app_config.AppConfig) -> SQSClient:
     """The process's one client, built from the config of the first call."""
     global client
 
@@ -45,7 +44,3 @@ def get_sqs_client(config: app_config.Config) -> SQSClient:
         )
 
     return client
-
-
-Client = Annotated["SQSClient", fastapi.Depends(get_sqs_client)]
-"""Injects the shared client into a FastAPI route or dependency."""
