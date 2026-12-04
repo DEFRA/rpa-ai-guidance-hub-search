@@ -224,18 +224,35 @@ uv run pytest
 
 ### Domains
 
+Each document type is a domain package with its own logical index, its own
+pipeline and its own routes, built on shared code that never imports a domain.
+Internal guidance (the CMS's guides, index `internal-guidance`) is the only one
+today, in `app/internal_guidance/`. A new type (GOV.UK content next) is a
+sibling package; code moves into shared code only once two domains need it.
+Inside `internal_guidance/` code may say "guide"; shared code says "document".
+
+```text
+entrypoints/http (FastAPI)     entrypoints/queue_consumers (SQS)     scripts/
+           \                              |                            /
+            internal_guidance/ingestion: guide events -> prepare -> index sync queue
+                                          |
+   intake -> indexing/prepare -> (index sync queue) -> indexing/apply      search (read)
+                    \                                        |              /
+                     records                       index (fields, Tantivy, builds)
+
+shared:  common (clients, CloudEvents, SQS consumer, tracing, metrics)   matching
+```
+
 ```text
 prepare:  source reader -> SourceDocument -> sectioning -> SectionRecord (stored)
                                                                |
                          chunking strategy -> ChunkSet (staged) -> ApplyJob
 apply:    ApplyJob -> staged ChunkSet -> index build (published)
-
-indexing (write)   search (read)  ->  entrypoints/http/search_v1 (GET /v1/search)
-        \              /
-     records, index, matching
 ```
 
-- **`app/internal_guidance/records/`** is the canonical, source-neutral model: a
+Inside `app/internal_guidance/`:
+
+- **`records/`** is the canonical, source-neutral model: a
   `DocumentHeader` per version (with the `url` a reader views it at, and
   `source`, the source's own details typed per source type in
   `source_metadata`: `GuideMetadata` today),
@@ -249,42 +266,57 @@ indexing (write)   search (read)  ->  entrypoints/http/search_v1 (GET /v1/search
   (always UUIDv7). A source without its own, such as GOV.UK content, mints
   deterministic UUIDv5s under its own namespace (`ids.minted_id`), so the
   same content always gets the same ids and sources never collide.
-- **`app/internal_guidance/ingestion/`** is how guide versions arrive: the indexing queue's
-  guide events (`models.py`) the HTTP routes (`entrypoints/http/ingestion/`) send, and the preparation
-  that handles each (see [Indexing](#indexing)).
-- **`app/internal_guidance/indexing/`** indexes a version in two steps (`stages.py`), so that
+- **`ingestion/`** is how guide versions arrive: the indexing queue's guide
+  events (`models.py`) that the HTTP routes (`entrypoints/http/ingestion/`)
+  send (`event_queue.py`), and the preparation that handles each
+  (`preparation.py`, see [Indexing](#indexing)). It is the one place in the
+  domain that puts the steps together.
+- **`intake/`** reads the CMS's guides: `guide_content` fetches a version's
+  `content.md`, `guide_markdown` parses it, `guide_source` makes the
+  `SourceDocument`, and `guide_cms` models the CMS API's guide and its
+  metadata. It never touches the index.
+- **`indexing/`** indexes a version in two steps (`stages.py`), so that
   preparing scales out while a single writer applies. `models.py` holds the
   index sync queue's events, and `index_sync.py` sends them:
   - **`prepare/`** turns an `IndexJob` into an `ApplyJob`. A `SourceReader` per
-    source type reads one version into a `SourceDocument` (a guide's
-    `content.md` today, with `guide_cms` modelling the CMS API's guide and
-    its metadata; GOV.UK content items would be another reader with their
-    own Content API models and metadata type), `sectioning`
-    makes the canonical sections, and a named `ChunkingStrategy` (`packed-800-v2`
-    for the keyword index) chunks them. `DocumentPreparer` stores the sections
-    and stages the chunk set. It never touches the index.
+    source type (`intake.guide_source` today) reads one version into a
+    `SourceDocument`, `sectioning` makes the canonical sections, and a named
+    `ChunkingStrategy` (`packed-800-v4` for the keyword index) chunks them.
+    `DocumentPreparer` stores the sections and stages the chunk set. It never
+    touches the index.
   - **`apply/`** writes an `ApplyJob`'s staged chunk set to the index.
     `DocumentApplier` refuses chunks from any strategy but
     `index_schema.CHUNK_STRATEGY`, and `publish` applies a job to the active
-    build and publishes the result. It never reads a source or chunks.
-- **`app/internal_guidance/search/`** answers queries from the index.
+    build and publishes the result; `index_writer` is the single writer that
+    publishes each batch from the index sync queue. It never reads a source or
+    chunks.
+- **`search/`** answers queries from the index.
   `app/entrypoints/http/search_v1/` is the HTTP contract; a breaking change is a
   new `v2/` beside it.
-- **`app/internal_guidance/index/`** is the index itself: its fields and `SCHEMA_VERSION`, the
+- **`index/`** is the index itself: its fields and `SCHEMA_VERSION`, the
   `ChunkIndex` protocols, the Tantivy engine, and its builds in S3 and the
   active build in MongoDB, both keyed by schema version. Each replica checks
   the active build every `INDEX_REFRESH_INTERVAL_SECONDS` (default 60) and
   swaps in a newer one.
+
+Shared, and never importing a domain:
+
+- **`app/common/`** holds the clients (Mongo, S3, SQS), CloudEvents, the SQS
+  consumer, tracing, metrics and TLS.
 - **`app/matching/`** decides what counts as a match, for the engine and for
   excerpts alike.
+
+And the entry points, which no domain imports:
+
 - **`app/entrypoints/`** runs the app: FastAPI (`fastapi.py`, with the routes,
   their schemas and dependencies in `http/`, the only code that knows FastAPI)
-  and the queue
-  consumers (`queue_consumers.py`), which hand each message's event to its
-  sub-domain. A queue is an entry point, not a domain.
+  and the queue consumers (`queue_consumers.py`), which hand each message's
+  event to its sub-domain. A queue is an entry point, not a domain.
 
-Indexing and search never import each other, and indexing never imports
-ingestion.
+Within the domain, the write side (`intake`, `indexing`) and the read side
+(`search`) never import each other, preparing never imports the index or
+applying, applying never imports preparing or intake, and `records` imports
+nothing above it. `tests/test_import_boundaries.py` enforces all of this.
 
 ### Schemas and models
 

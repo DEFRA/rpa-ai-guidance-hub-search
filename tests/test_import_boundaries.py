@@ -13,53 +13,45 @@ ALLOWED = {
 SQS_CONSUMER = APP / "common" / "sqs_consumer"
 ENTRY_POINTS = APP / "entrypoints"
 
-# The write side (indexing) and the read side (search) share `index` and
-# `matching` but never import each other; the shared packages import neither.
-# `records` (the canonical document and section records) sits under them all.
-# Within indexing, preparing (sources, sections, chunks) never touches the
-# index, and applying (staged chunks into the index) never prepares.
+# Each document type is a domain package (`internal_guidance` today) on shared
+# code (`common`, `matching`) that never imports a domain, and no domain imports
+# an entry point. Within the domain, `records` sits under everything. The write
+# side (`intake` and `indexing`) and the read side (`search`) share `index` and
+# `records` but never import each other. Preparing (sources, sections, chunks)
+# never touches the index, and applying (staged chunks into the index) never
+# prepares or reads a source. Only `ingestion` and the entry points put the
+# steps together.
+IG = "app.internal_guidance"
+
 FORBIDDEN = {
-    "internal_guidance/indexing": {
-        "app.internal_guidance.search",
-        "app.internal_guidance.ingestion",
-    },
-    "internal_guidance/ingestion": {"app.internal_guidance.search"},
-    "common": {
-        "app.internal_guidance.indexing",
-        "app.internal_guidance.ingestion",
-        "app.internal_guidance.search",
-        "app.internal_guidance.index",
-        "app.internal_guidance.records",
-        "app.matching",
-    },
-    "internal_guidance/indexing/prepare": {
-        "app.internal_guidance.index",
-        "app.internal_guidance.indexing.apply",
-    },
-    "internal_guidance/indexing/apply": {"app.internal_guidance.indexing.prepare"},
-    "internal_guidance/search": {"app.internal_guidance.indexing"},
-    "internal_guidance/intake": {
-        "app.internal_guidance.index",
-        "app.internal_guidance.search",
-        "app.internal_guidance.indexing.apply",
-        "app.internal_guidance.ingestion",
-    },
-    "internal_guidance/index": {
-        "app.internal_guidance.indexing",
-        "app.internal_guidance.search",
-    },
-    "matching": {
-        "app.internal_guidance.indexing",
-        "app.internal_guidance.search",
-        "app.internal_guidance.index",
-        "app.internal_guidance.records",
-    },
+    "common": {IG, "app.matching", "app.entrypoints"},
+    "matching": {IG, "app.entrypoints"},
+    "internal_guidance": {"app.entrypoints"},
     "internal_guidance/records": {
-        "app.internal_guidance.indexing",
-        "app.internal_guidance.search",
-        "app.internal_guidance.index",
+        f"{IG}.indexing",
+        f"{IG}.ingestion",
+        f"{IG}.intake",
+        f"{IG}.index",
+        f"{IG}.search",
         "app.matching",
     },
+    "internal_guidance/intake": {
+        f"{IG}.index",
+        f"{IG}.search",
+        f"{IG}.indexing.apply",
+        f"{IG}.ingestion",
+    },
+    "internal_guidance/indexing": {f"{IG}.search", f"{IG}.ingestion"},
+    "internal_guidance/indexing/prepare": {f"{IG}.index", f"{IG}.indexing.apply"},
+    "internal_guidance/indexing/apply": {f"{IG}.indexing.prepare", f"{IG}.intake"},
+    "internal_guidance/index": {
+        f"{IG}.indexing",
+        f"{IG}.ingestion",
+        f"{IG}.intake",
+        f"{IG}.search",
+    },
+    "internal_guidance/search": {f"{IG}.indexing", f"{IG}.ingestion", f"{IG}.intake"},
+    "internal_guidance/ingestion": {f"{IG}.search"},
 }
 
 
