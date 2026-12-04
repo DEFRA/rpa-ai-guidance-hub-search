@@ -41,7 +41,8 @@ from typing import Any
 
 import httpx
 
-from app.common import mongo
+from app import config as app_config
+from app.common import mongo, s3
 from app.indexing import jobs
 from app.indexing.apply import document_applier
 from app.indexing.prepare import document_preparer
@@ -132,11 +133,13 @@ async def _load_all(
             loaded.append(guide)
 
     try:
-        preparer = document_preparer.from_config()
+        config = app_config.get_config()
+        s3_client = s3.get_s3_client(config)
+        preparer = document_preparer.from_config(config, s3_client)
         for guide in loaded:
             logger.info("%s: indexing", guide.path.name)
             apply_job = await preparer.prepare(_index_job(guide))
-            await document_applier.publish_from_config(apply_job)
+            await document_applier.publish_from_config(config, s3_client, apply_job)
     finally:
         if mongo.client is not None:
             await mongo.client.close()
