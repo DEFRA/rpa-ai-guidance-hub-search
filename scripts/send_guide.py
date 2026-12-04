@@ -3,10 +3,10 @@
 
 For local development; the service must run in `http` ingestion mode.
 
-    uv run task send-document --document-id G --version-id V --title "Title" \
+    uv run task send-guide --document-id G --version-id V --title "Title" \
         --content-url s3://<bucket>/<G>/<V>/content.md [--version-number 1.2]
 
-    uv run task send-document --document-id G --version-id V --delete
+    uv run task send-guide --document-id G --version-id V --delete
 
 The service replies `202` once the request is queued; check its log for the
 outcome. The content must already be in the managed-docs bucket.

@@ -139,7 +139,6 @@ class TestTheIds:
     @pytest.mark.parametrize(
         ("field", "value"),
         [
-            pytest.param("version_id", None, id="no-version-id"),
             pytest.param(
                 "version_id",
                 uuid.UUID("6f2c1a8e-3b4d-4c5e-9f60-718293a4b5c6"),

@@ -24,20 +24,15 @@ def _require_aware(occurred_at: dt.datetime) -> None:
 class IndexJob:
     """Index this version of the document at this status.
 
-    `source_type` picks the reader. `content_url` is where that reader finds
-    this exact version, e.g. `s3://<bucket>/<documentId>/<versionId>/content.md`
-    for a guide. `occurred_at` is when the event asking for this was published,
-    kept for the record: nothing orders by it.
-
-    `version_id` is None when the source has no version ids of its own: its
-    reader mints one from what it reads (`ids.minted_id`), so it can't be known
-    before reading. A guide's always comes from the CMS. The prepared
-    `ApplyJob` always carries the version's id.
+    `content_url` is where the reader finds this exact version, e.g.
+    `s3://<bucket>/<documentId>/<versionId>/content.md`. `occurred_at` is when
+    the event asking for this was published, kept for the record: nothing
+    orders by it. The ids are the CMS's.
     """
 
     source_type: models.SourceType
     document_id: ids.DocumentId
-    version_id: ids.VersionId | None
+    version_id: ids.VersionId
     status: models.DocumentStatus
     content_url: str
     occurred_at: dt.datetime

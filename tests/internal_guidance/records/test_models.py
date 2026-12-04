@@ -2,7 +2,6 @@
 
 import dataclasses
 import datetime as dt
-from typing import ClassVar
 
 import pytest
 
@@ -71,16 +70,6 @@ class TestADocumentHeaderAsStored:
         assert models.DocumentHeader.from_record(stored).source == (
             source_metadata.GuideMetadata.empty()
         )
-
-    def test_refuses_another_source_types_metadata(self):
-        @dataclasses.dataclass(frozen=True)
-        class PageMetadata:
-            SOURCE_TYPE: ClassVar[str] = "govuk_page"
-
-        page_metadata = PageMetadata()
-
-        with pytest.raises(ValueError, match="'guide' documents"):
-            dataclasses.replace(HEADER, source=page_metadata)
 
     def test_ignores_fields_it_does_not_know(self):
         stored = {**HEADER.to_record(), "summary": "Not a field."}
