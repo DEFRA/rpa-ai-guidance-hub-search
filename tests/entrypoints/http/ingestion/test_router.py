@@ -9,7 +9,7 @@ import pytest
 from app import config as app_config
 from app.entrypoints import fastapi as entrypoint
 from app.entrypoints.http import dependencies
-from app.ingestion import models as ingestion_models
+from app.internal_guidance.ingestion import models as ingestion_models
 from tests.support import guides
 
 PATH = f"/documents/{guides.DOCUMENT_ID}/versions/{guides.VERSION_ID}"

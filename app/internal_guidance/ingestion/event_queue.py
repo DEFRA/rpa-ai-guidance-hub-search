@@ -4,7 +4,7 @@ import asyncio
 from typing import TYPE_CHECKING, Protocol
 
 from app.common import cloudevents
-from app.ingestion import models
+from app.internal_guidance.ingestion import models
 
 if TYPE_CHECKING:
     from types_boto3_sqs import SQSClient

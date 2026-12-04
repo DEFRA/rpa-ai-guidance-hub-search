@@ -6,7 +6,7 @@ import uuid
 
 from app.internal_guidance.index import chunk_index
 from app.internal_guidance.records import ids
-from app.search import excerpts, service
+from app.internal_guidance.search import excerpts, service
 
 logger = logging.getLogger(__name__)
 

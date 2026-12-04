@@ -249,7 +249,7 @@ indexing (write)   search (read)  ->  entrypoints/http/search_v1 (GET /v1/search
   (always UUIDv7). A source without its own, such as GOV.UK content, mints
   deterministic UUIDv5s under its own namespace (`ids.minted_id`), so the
   same content always gets the same ids and sources never collide.
-- **`app/ingestion/`** is how guide versions arrive: the indexing queue's
+- **`app/internal_guidance/ingestion/`** is how guide versions arrive: the indexing queue's
   guide events (`models.py`) the HTTP routes (`entrypoints/http/ingestion/`) send, and the preparation
   that handles each (see [Indexing](#indexing)).
 - **`app/internal_guidance/indexing/`** indexes a version in two steps (`stages.py`), so that
@@ -267,7 +267,7 @@ indexing (write)   search (read)  ->  entrypoints/http/search_v1 (GET /v1/search
     `DocumentApplier` refuses chunks from any strategy but
     `index_schema.CHUNK_STRATEGY`, and `publish` applies a job to the active
     build and publishes the result. It never reads a source or chunks.
-- **`app/search/`** answers queries from the index.
+- **`app/internal_guidance/search/`** answers queries from the index.
   `app/entrypoints/http/search_v1/` is the HTTP contract; a breaking change is a
   new `v2/` beside it.
 - **`app/internal_guidance/index/`** is the index itself: its fields and `SCHEMA_VERSION`, the
@@ -339,11 +339,11 @@ only one writes to the index. Each queue belongs to the sub-domain it reaches,
 whose `models.py` defines its events; the consumers are entry points
 (`app/entrypoints/queue_consumers.py`), like the HTTP routes.
 
-1. **Ingestion routes → indexing queue** (`app/ingestion/`). Each route puts a
+1. **Ingestion routes → indexing queue** (`app/internal_guidance/ingestion/`). Each route puts a
    guide event on the indexing queue and replies 202. `rpa-ai-guidance-hub-api`
    will publish the same events to its guide-events topic, which is subscribed
    to the same queue.
-2. **Preparation** (`app/ingestion/preparation.py`, every replica, up to 4
+2. **Preparation** (`app/internal_guidance/ingestion/preparation.py`, every replica, up to 4
    messages at once). It reads the version's `content.md` from the managed-docs
    bucket, stores its sections, and stages its chunks as one object in the
    search-store bucket (`staged/{strategy}/{documentId}/{versionId}/{status}.jsonl`,

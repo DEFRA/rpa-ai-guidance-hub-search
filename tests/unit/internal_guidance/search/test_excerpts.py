@@ -4,7 +4,7 @@ import dataclasses
 
 import pytest
 
-from app.search import excerpts, service
+from app.internal_guidance.search import excerpts, service
 from tests.support import chunks as fixtures
 
 Section = fixtures.Section

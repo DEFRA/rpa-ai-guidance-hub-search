@@ -2,8 +2,8 @@
 
 import datetime as dt
 
-from app.ingestion import models as ingestion_models
 from app.internal_guidance.indexing import jobs
+from app.internal_guidance.ingestion import models as ingestion_models
 from app.internal_guidance.records import ids
 from tests.support import guides
 

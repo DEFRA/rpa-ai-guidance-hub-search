@@ -11,7 +11,7 @@ from app.common import log_utils
 from app.entrypoints.http.search_v1 import router
 from app.internal_guidance.index import active_index
 from app.internal_guidance.records import models
-from app.search import document_matches, service
+from app.internal_guidance.search import document_matches, service
 from tests.fakes import chunk_index as fake_chunk_index
 from tests.fakes import section_store as fake_section_store
 from tests.support import chunks as fixtures
@@ -260,7 +260,11 @@ class TestTheRequestLogs:
 
         assert client.get("/v1/search", params=params).status_code == 200
 
-        search_records = [r for r in caplog.records if r.name.startswith("app.search")]
+        search_records = [
+            r
+            for r in caplog.records
+            if r.name.startswith("app.internal_guidance.search")
+        ]
         assert search_records
         assert all("[redacted]" in record.url["full"] for record in search_records)
         # The test client's own httpx log line is the caller's, not the service's.

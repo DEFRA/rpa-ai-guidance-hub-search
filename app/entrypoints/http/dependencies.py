@@ -12,8 +12,8 @@ import fastapi
 
 from app import config as app_config
 from app.common import s3, sqs
-from app.ingestion import event_queue
 from app.internal_guidance.index import active_index, chunk_index
+from app.internal_guidance.ingestion import event_queue
 
 if TYPE_CHECKING:
     from types_boto3_s3 import S3Client
