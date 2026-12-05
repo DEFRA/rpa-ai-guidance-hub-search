@@ -230,7 +230,7 @@ prepare:  source reader -> SourceDocument -> sectioning -> SectionRecord (stored
                          chunking strategy -> ChunkSet (staged) -> ApplyJob
 apply:    ApplyJob -> staged ChunkSet -> index build (published)
 
-indexing (write)   search (read)  ->  entrypoints/http/search_v1 (GET /v1/search)
+indexing (write)   search (read)  ->  entrypoints/http/v1/search (GET /v1/search)
         \              /
      records, index, matching
 ```
@@ -250,7 +250,7 @@ indexing (write)   search (read)  ->  entrypoints/http/search_v1 (GET /v1/search
   deterministic UUIDv5s under its own namespace (`ids.minted_id`), so the
   same content always gets the same ids and sources never collide.
 - **`app/ingestion/`** is how guide versions arrive: the indexing queue's
-  guide events (`models.py`) the HTTP routes (`entrypoints/http/ingestion/`) send, and the preparation
+  guide events (`models.py`) the HTTP routes (`entrypoints/http/v1/ingestion/`) send, and the preparation
   that handles each (see [Indexing](#indexing)).
 - **`app/indexing/`** indexes a version in two steps (`stages.py`), so that
   preparing scales out while a single writer applies. `models.py` holds the
@@ -268,8 +268,8 @@ indexing (write)   search (read)  ->  entrypoints/http/search_v1 (GET /v1/search
     `index_schema.CHUNK_STRATEGY`, and `publish` applies a job to the active
     build and publishes the result. It never reads a source or chunks.
 - **`app/search/`** answers queries from the index.
-  `app/entrypoints/http/search_v1/` is the HTTP contract; a breaking change is a
-  new `v2/` beside it.
+  `app/entrypoints/http/v1/` is the HTTP contract; a breaking change is a
+  new `http/v2/` beside it.
 - **`app/index/`** is the index itself: its fields and `SCHEMA_VERSION`, the
   `ChunkIndex` protocols, the Tantivy engine, and its builds in S3 and the
   active build in MongoDB, both keyed by schema version. Each replica checks

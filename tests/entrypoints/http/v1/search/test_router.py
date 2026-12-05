@@ -8,7 +8,7 @@ import pytest
 
 import app.entrypoints.fastapi
 from app.common import log_utils
-from app.entrypoints.http.search_v1 import router
+from app.entrypoints.http.v1.search import router
 from app.index import active_index
 from app.records import models
 from app.search import document_matches, service
