@@ -3,6 +3,13 @@ grouped by document, and title search. `GET /v1/documents/{documentId}/matches`:
 every place the words are in one document.
 
 Only published documents are found for now.
+
+`v1/internal_guidance/search/` has the same routes again, under
+`/v1/internal-guidance` with OpenSearch's parameter names, so that each index
+type gets routes of its own. Both exist because the UI calls these, and they
+must not change until it has moved; then these can be retired. Both routers
+declare only their own parameters and call `answer_search` and `find_matches`,
+so a fix to how a search is answered is made once, here.
 """
 
 import enum
@@ -19,8 +26,8 @@ from app.internal_guidance.search import document_matches, keyword_search, servi
 
 router = fastapi.APIRouter(prefix="/v1", tags=["search"])
 
-_MAX_QUERY_LENGTH = 500
-_MAX_SECTIONS_PER_DOCUMENT = 20
+MAX_QUERY_LENGTH = 500
+MAX_SECTIONS_PER_DOCUMENT = 20
 _STATUSES = frozenset({models.DocumentStatus.PUBLISHED})
 
 
@@ -45,14 +52,14 @@ async def search(
     q: Annotated[
         str | None,
         fastapi.Query(
-            max_length=_MAX_QUERY_LENGTH,
+            max_length=MAX_QUERY_LENGTH,
             description="Words to find, like Word's Find: any case, anywhere in a "
             "word, several words as one phrase",
         ),
     ] = None,
     title: Annotated[
         str | None,
-        fastapi.Query(max_length=_MAX_QUERY_LENGTH, description="A title to look up"),
+        fastapi.Query(max_length=MAX_QUERY_LENGTH, description="A title to look up"),
     ] = None,
     tag: Annotated[
         uuid.UUID | None,
@@ -71,7 +78,7 @@ async def search(
         int,
         fastapi.Query(
             ge=1,
-            le=_MAX_SECTIONS_PER_DOCUMENT,
+            le=MAX_SECTIONS_PER_DOCUMENT,
             description="With `group=document`: how many of each document's "
             "sections to give, best first",
         ),
@@ -84,51 +91,17 @@ async def search(
     | schemas.TitleSearchResponse
 ):
     """Give exactly one of `q` (word search) or `title` (title search)."""
-    if (q is None) == (title is None):
-        raise fastapi.HTTPException(
-            status_code=fastapi.status.HTTP_422_UNPROCESSABLE_CONTENT,
-            detail="Give exactly one of q or title",
-        )
-
-    if group is not None and title is not None:
-        raise fastapi.HTTPException(
-            status_code=fastapi.status.HTTP_422_UNPROCESSABLE_CONTENT,
-            detail="group is for word search (q) only",
-        )
-
-    if title is not None:
-        titles = await search_service.search_titles(
-            service.TitleSearch(text=title, statuses=_STATUSES, limit=limit),
-        )
-        return schemas.TitleSearchResponse.from_model(titles)
-
-    if group is Grouping.DOCUMENT:
-        return await _search_documents(
-            search_service,
-            service.DocumentSearch(
-                text=q or "",
-                statuses=_STATUSES,
-                tag=tag,
-                limit=limit,
-                offset=offset,
-                sections=sections,
-            ),
-        )
-
-    try:
-        words = await search_service.search_words(
-            service.WordSearch(
-                text=q or "",
-                statuses=_STATUSES,
-                tag=tag,
-                limit=limit,
-                offset=offset,
-            ),
-        )
-    except service.TooManyMatchesError as e:
-        return schemas.WordSearchResponse.too_many(e)
-
-    return schemas.WordSearchResponse.from_model(words)
+    return await answer_search(
+        search_service,
+        q=q,
+        title=title,
+        document_id=tag,
+        grouped=group is Grouping.DOCUMENT,
+        grouping_name="group",
+        sections=sections,
+        size=limit,
+        offset=offset,
+    )
 
 
 def get_match_finder(
@@ -154,7 +127,7 @@ async def matches(
     q: Annotated[
         str,
         fastapi.Query(
-            max_length=_MAX_QUERY_LENGTH,
+            max_length=MAX_QUERY_LENGTH,
             description="Words to find, like Word's Find: any case, anywhere in a "
             "word, several words as one phrase; exact matches only",
         ),
@@ -164,6 +137,79 @@ async def matches(
 
     404 when no published version of the document is indexed.
     """
+    return await find_matches(finder, document_id, q)
+
+
+async def answer_search(
+    search_service: service.SearchService,
+    *,
+    q: str | None,
+    title: str | None,
+    document_id: uuid.UUID | None,
+    grouped: bool,
+    grouping_name: str,
+    sections: int,
+    size: int,
+    offset: int,
+) -> (
+    schemas.WordSearchResponse
+    | schemas.DocumentSearchResponse
+    | schemas.TitleSearchResponse
+):
+    """Answers a search; every search route's work, whatever it names its parameters.
+
+    `grouping_name` is the route's name for its grouping parameter, for its errors.
+    """
+    if (q is None) == (title is None):
+        raise fastapi.HTTPException(
+            status_code=fastapi.status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail="Give exactly one of q or title",
+        )
+
+    if grouped and title is not None:
+        raise fastapi.HTTPException(
+            status_code=fastapi.status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail=f"{grouping_name} is for word search (q) only",
+        )
+
+    if title is not None:
+        titles = await search_service.search_titles(
+            service.TitleSearch(text=title, statuses=_STATUSES, limit=size),
+        )
+
+        return schemas.TitleSearchResponse.from_model(titles)
+
+    if grouped:
+        return await _search_documents(
+            search_service,
+            service.DocumentSearch(
+                text=q or "",
+                statuses=_STATUSES,
+                tag=document_id,
+                limit=size,
+                offset=offset,
+                sections=sections,
+            ),
+        )
+
+    return await _search_words(
+        search_service,
+        service.WordSearch(
+            text=q or "",
+            statuses=_STATUSES,
+            tag=document_id,
+            limit=size,
+            offset=offset,
+        ),
+    )
+
+
+async def find_matches(
+    finder: document_matches.DocumentMatchFinder,
+    document_id: uuid.UUID,
+    q: str,
+) -> schemas.DocumentMatchesResponse:
+    """Every match in a published document; every matches route's work."""
     found = await finder.matches_in(ids.DocumentId(document_id), q, _STATUSES)
 
     if found is None:
@@ -173,6 +219,18 @@ async def matches(
         )
 
     return schemas.DocumentMatchesResponse.from_model(found)
+
+
+async def _search_words(
+    search_service: service.SearchService,
+    request: service.WordSearch,
+) -> schemas.WordSearchResponse:
+    try:
+        words = await search_service.search_words(request)
+    except service.TooManyMatchesError as e:
+        return schemas.WordSearchResponse.too_many(e)
+
+    return schemas.WordSearchResponse.from_model(words)
 
 
 async def _search_documents(
