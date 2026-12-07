@@ -16,26 +16,26 @@ from app.index import active_index, chunk_index
 from app.ingestion import event_queue
 
 if TYPE_CHECKING:
-    from types_boto3_s3 import S3Client
-    from types_boto3_sqs import SQSClient
+    import types_boto3_s3
+    import types_boto3_sqs
 
 Config = Annotated[app_config.AppConfig, fastapi.Depends(app_config.get_config)]
 """Injects the config into a FastAPI route or dependency."""
 
 
-def get_s3_client(config: Config) -> S3Client:
+def get_s3_client(config: Config) -> types_boto3_s3.S3Client:
     return s3.get_s3_client(config)
 
 
-S3 = Annotated["S3Client", fastapi.Depends(get_s3_client)]
+S3 = Annotated["types_boto3_s3.S3Client", fastapi.Depends(get_s3_client)]
 """Injects the shared S3 client."""
 
 
-def get_sqs_client(config: Config) -> SQSClient:
+def get_sqs_client(config: Config) -> types_boto3_sqs.SQSClient:
     return sqs.get_sqs_client(config)
 
 
-SQS = Annotated["SQSClient", fastapi.Depends(get_sqs_client)]
+SQS = Annotated["types_boto3_sqs.SQSClient", fastapi.Depends(get_sqs_client)]
 """Injects the shared SQS client."""
 
 
