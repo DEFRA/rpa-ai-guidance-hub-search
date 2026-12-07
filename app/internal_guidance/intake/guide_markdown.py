@@ -93,10 +93,6 @@ class GuideMarkdownParser:
 
 def _cms_ids(job: jobs.IndexJob) -> ids.VersionId:
     """The job's version id, once both its ids are shown to be the CMS's."""
-    if job.version_id is None:
-        msg = f"guide {job.document_id} needs the CMS's version id"
-        raise NotACmsIdError(msg)
-
     for kind, value in (("document", job.document_id), ("version", job.version_id)):
         if not ids.is_uuid7(value):
             msg = f"guide {kind} id {value} is not a CMS id (UUIDv7)"

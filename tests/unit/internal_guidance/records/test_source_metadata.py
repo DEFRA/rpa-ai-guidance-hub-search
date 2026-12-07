@@ -1,8 +1,8 @@
-"""What a document's source says about it, typed per source type."""
+"""What the CMS says about a guide."""
 
 import pytest
 
-from app.internal_guidance.records import models, source_metadata
+from app.internal_guidance.records import source_metadata
 
 GUIDE = source_metadata.GuideMetadata(
     version_number="2.1",
@@ -16,9 +16,6 @@ GUIDE = source_metadata.GuideMetadata(
 
 
 class TestGuideMetadata:
-    def test_belongs_to_guides(self):
-        assert GUIDE.SOURCE_TYPE == models.SourceType.GUIDE
-
     def test_reads_back_as_it_was_stored(self):
         assert source_metadata.GuideMetadata.from_record(GUIDE.to_record()) == GUIDE
 
@@ -60,22 +57,12 @@ class TestAGuideMetadataRecordOfTheWrongShape:
 
     def test_is_refused_when_it_is_not_an_object(self):
         with pytest.raises(TypeError, match="source must be an object"):
-            source_metadata.of("guide", [])
+            source_metadata.of([])
 
 
 class TestOf:
     def test_reads_a_source_types_record(self):
-        assert source_metadata.of(models.SourceType.GUIDE, GUIDE.to_record()) == GUIDE
+        assert source_metadata.of(GUIDE.to_record()) == GUIDE
 
     def test_reads_no_record_as_empty(self):
-        assert source_metadata.of(models.SourceType.GUIDE, None) == (
-            source_metadata.GuideMetadata.empty()
-        )
-
-    def test_refuses_a_source_type_with_no_metadata(self):
-        with pytest.raises(ValueError, match="govuk_page"):
-            source_metadata.of("govuk_page", {})
-
-    def test_has_a_type_for_every_source_type(self):
-        for source_type in models.SourceType:
-            assert source_type == source_metadata.empty(source_type).SOURCE_TYPE
+        assert source_metadata.of(None) == (source_metadata.GuideMetadata.empty())

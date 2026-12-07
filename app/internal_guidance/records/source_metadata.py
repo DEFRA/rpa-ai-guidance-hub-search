@@ -1,13 +1,8 @@
-"""What a document's source says about it, typed per source type.
+"""What the CMS says about a guide beyond its title and content.
 
-The canonical header carries one of these (`DocumentHeader.source`), so every
-stored version keeps what its source knew beyond the title and content. Each
-type names the `SourceType` value it belongs to in `SOURCE_TYPE`; the header
-refuses a mismatch.
-
-Only guides are a source today, as the CMS API defines them. A GOV.UK content
-item (from the Content API) adds its own type here, joins `SourceMetadata` and
-registers in `_TYPES`.
+The canonical header carries it (`DocumentHeader.source`), so every stored
+version keeps what the CMS knew. A future document type keeps its own source's
+details in its own domain.
 
 Stored keys are snake_case. Readers ignore unknown keys, so changes must be additive.
 """
@@ -16,7 +11,7 @@ from __future__ import annotations
 
 import dataclasses
 from collections.abc import Mapping
-from typing import Any, ClassVar
+from typing import Any
 
 from app.internal_guidance.records import fields
 
@@ -29,8 +24,6 @@ class GuideMetadata:
     Word document). The rest is what the authoring journey collected about who
     and what the guide is for.
     """
-
-    SOURCE_TYPE: ClassVar[str] = "guide"
 
     version_number: str | None = None
     schemes: tuple[str, ...] = ()
@@ -74,29 +67,9 @@ class GuideMetadata:
         )
 
 
-type SourceMetadata = GuideMetadata
-
-_TYPES: dict[str, type[GuideMetadata]] = {
-    GuideMetadata.SOURCE_TYPE: GuideMetadata,
-}
-
-
-def empty(source_type: str) -> SourceMetadata:
-    return _type(source_type).empty()
-
-
-def of(source_type: str, record: Mapping[str, Any] | None) -> SourceMetadata:
-    """The stored metadata for `source_type`; no record reads as empty."""
-    kind = _type(source_type)
+def of(record: Mapping[str, Any] | None) -> GuideMetadata:
+    """The stored metadata; no record reads as empty."""
     if record is None:
-        return kind.empty()
+        return GuideMetadata.empty()
 
-    return kind.from_record(fields.mapping(record, "source"))
-
-
-def _type(source_type: str) -> type[GuideMetadata]:
-    try:
-        return _TYPES[source_type]
-    except KeyError:
-        msg = f"no metadata type for source type {source_type!r}"
-        raise ValueError(msg) from None
+    return GuideMetadata.from_record(fields.mapping(record, "source"))

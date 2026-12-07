@@ -60,9 +60,9 @@ def dispatcher():
 def worker(s3_client, stores, dispatcher):
     sections, staged = stores
 
-    def preparer_for(readers):
+    def preparer_for(reader):
         return document_preparer.DocumentPreparer(
-            readers, sections, packed_chunking.PackedChunking(), staged
+            reader, sections, packed_chunking.PackedChunking(), staged
         )
 
     return preparation.PreparationWorker(

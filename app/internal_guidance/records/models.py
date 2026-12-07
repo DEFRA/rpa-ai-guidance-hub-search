@@ -59,12 +59,11 @@ def token_count(text: str) -> int:
 
 @dataclasses.dataclass(frozen=True)
 class DocumentHeader:
-    """One version of one document, from any source.
+    """One version of one guide.
 
     `url` is where a reader views the document; a section's deep link is
     `{url}#{anchor}`. `content_url` is where its content was read from.
-    `source` is what the source says about the document, typed for
-    `source_type` (`source_metadata`).
+    `source` is what the CMS says about the guide (`source_metadata`).
     """
 
     document_id: ids.DocumentId
@@ -75,18 +74,11 @@ class DocumentHeader:
     url: str
     content_url: str
     occurred_at: dt.datetime
-    source: source_metadata.SourceMetadata
+    source: source_metadata.GuideMetadata
 
     def __post_init__(self) -> None:
         if self.occurred_at.utcoffset() is None:
             msg = "occurred_at must be timezone-aware"
-            raise ValueError(msg)
-
-        if self.source_type != self.source.SOURCE_TYPE:
-            msg = (
-                f"{type(self.source).__name__} is not metadata for "
-                f"{self.source_type.value!r} documents"
-            )
             raise ValueError(msg)
 
     def link(self, anchor: str) -> str:
@@ -126,7 +118,7 @@ class DocumentHeader:
             occurred_at=dt.datetime.fromisoformat(
                 fields.text(record["occurred_at"], "occurred_at")
             ),
-            source=source_metadata.of(source_type, record.get("source")),
+            source=source_metadata.of(record.get("source")),
         )
 
 

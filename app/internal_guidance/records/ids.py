@@ -1,12 +1,8 @@
 """Document, version, section and chunk ids.
 
-Document and version ids are UUIDs, whatever the source; each source decides
-where they come from. A source that has its own UUIDs keeps them: the CMS mints
-UUIDv7s for guides and their versions (`is_uuid7`). A source without them mints
-its own with `minted_id`, deterministically (UUIDv5) under a namespace of its
-own, from its native identity: a GOV.UK content item's document from its
-`content_id` and locale, a version from the document and its content hash. The
-UUID version then says where an id came from, and two sources never collide.
+Document and version ids are the CMS's UUIDv7s for guides and their versions
+(`is_uuid7`). A future document type without UUIDs of its own mints them in its
+own domain, before its shared steps run.
 
 Section ids hash: source type, document id, the heading path without section
 numbers (normalised), and an occurrence index for duplicate headings. Chunk ids
@@ -71,19 +67,6 @@ def normalise_heading(text: str) -> str:
 def is_uuid7(value: uuid.UUID) -> bool:
     """A time-ordered UUID, as the CMS mints for guides and their versions."""
     return value.version == 7  # noqa: PLR2004
-
-
-def minted_id(namespace: uuid.UUID, *parts: str) -> uuid.UUID:
-    """The same UUIDv5 for the same parts, under a source's own namespace.
-
-    For sources with no UUIDs of their own. Each defines one namespace (a
-    UUID picked once and never changed) beside its reader.
-    """
-    if not parts:
-        msg = "a minted id needs at least one part"
-        raise ValueError(msg)
-
-    return uuid.uuid5(namespace, json.dumps(list(parts), ensure_ascii=False))
 
 
 def section_id(

@@ -6,11 +6,11 @@ import httpx2
 import pytest
 
 from app.entrypoints.http.v1.ingestion import schemas
-from scripts import send_document
+from scripts import send_guide
 from tests.support import guides
 
 PATH = (
-    f"{send_document.DEFAULT_URL}/documents/{guides.DOCUMENT_ID}"
+    f"{send_guide.DEFAULT_URL}/documents/{guides.DOCUMENT_ID}"
     f"/versions/{guides.VERSION_ID}"
 )
 
@@ -47,7 +47,7 @@ class TestSendDocument:
     def test_sends_a_content_url(self, sent):
         url = guides.job().content_url
 
-        code = send_document.main(
+        code = send_guide.main(
             [
                 *_ids(),
                 "--title",
@@ -73,7 +73,7 @@ class TestSendDocument:
         assert "content" not in body
 
     def test_deletes(self, sent):
-        send_document.main([*_ids(), "--delete"])
+        send_guide.main([*_ids(), "--delete"])
 
         (request,) = sent
         assert (request.method, str(request.url)) == ("DELETE", PATH)
@@ -87,7 +87,7 @@ class TestSendDocument:
             lambda **kwargs: real_client(transport=transport, **kwargs),
         )
 
-        assert send_document.main([*_ids(), "--delete"]) == 1
+        assert send_guide.main([*_ids(), "--delete"]) == 1
 
     @pytest.mark.parametrize(
         "args",
@@ -107,6 +107,6 @@ class TestSendDocument:
         argv = [*_ids(), *args]
 
         with pytest.raises(SystemExit):
-            send_document.main(argv)
+            send_guide.main(argv)
 
         assert sent == []
