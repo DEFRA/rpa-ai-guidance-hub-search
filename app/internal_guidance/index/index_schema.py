@@ -15,8 +15,7 @@ from collections.abc import Mapping, Sequence
 
 from app.internal_guidance.records import ids, models
 
-# The logical index this domain owns; it names the domain's routes and its
-# `Index` metric dimension.
+# The logical index this domain owns; it names the domain's routes.
 INDEX = "internal-guidance"
 
 SCHEMA_VERSION = 5
