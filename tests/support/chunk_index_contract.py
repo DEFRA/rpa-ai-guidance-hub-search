@@ -10,8 +10,8 @@ from typing import Any
 
 import pytest
 
-from app.index import chunk_index as chunk_index_module
-from app.records import ids, models
+from app.internal_guidance.index import chunk_index as chunk_index_module
+from app.internal_guidance.records import ids, models
 from tests.support import chunks as fixtures
 from tests.support import titles
 

@@ -6,32 +6,52 @@ import pathlib
 import pytest
 
 APP = pathlib.Path(__file__).parent.parent / "app"
-ALLOWED = {APP / "index" / "tantivy_schema.py", APP / "index" / "tantivy_index.py"}
+ALLOWED = {
+    APP / "internal_guidance" / "index" / "tantivy_schema.py",
+    APP / "internal_guidance" / "index" / "tantivy_index.py",
+}
 SQS_CONSUMER = APP / "common" / "sqs_consumer"
 ENTRY_POINTS = APP / "entrypoints"
 
-# The write side (indexing) and the read side (search) share `index` and
-# `matching` but never import each other; the shared packages import neither.
-# `records` (the canonical document and section records) sits under them all.
-# Within indexing, preparing (sources, sections, chunks) never touches the
-# index, and applying (staged chunks into the index) never prepares.
+# Each document type is a domain package (`internal_guidance` today) on shared
+# code (`common`, `matching`) that never imports a domain, and no domain imports
+# an entry point. Within the domain, `records` sits under everything. The write
+# side (`intake` and `indexing`) and the read side (`search`) share `index` and
+# `records` but never import each other. Preparing (sources, sections, chunks)
+# never touches the index, and applying (staged chunks into the index) never
+# prepares or reads a source. Only `ingestion` and the entry points put the
+# steps together.
+IG = "app.internal_guidance"
+
 FORBIDDEN = {
-    "indexing": {"app.search", "app.ingestion"},
-    "ingestion": {"app.search"},
-    "common": {
-        "app.indexing",
-        "app.ingestion",
-        "app.search",
-        "app.index",
-        "app.records",
+    "common": {IG, "app.matching", "app.entrypoints"},
+    "matching": {IG, "app.entrypoints"},
+    "internal_guidance": {"app.entrypoints"},
+    "internal_guidance/records": {
+        f"{IG}.indexing",
+        f"{IG}.ingestion",
+        f"{IG}.intake",
+        f"{IG}.index",
+        f"{IG}.search",
         "app.matching",
     },
-    "indexing/prepare": {"app.index", "app.indexing.apply"},
-    "indexing/apply": {"app.indexing.prepare"},
-    "search": {"app.indexing"},
-    "index": {"app.indexing", "app.search"},
-    "matching": {"app.indexing", "app.search", "app.index", "app.records"},
-    "records": {"app.indexing", "app.search", "app.index", "app.matching"},
+    "internal_guidance/intake": {
+        f"{IG}.index",
+        f"{IG}.search",
+        f"{IG}.indexing.apply",
+        f"{IG}.ingestion",
+    },
+    "internal_guidance/indexing": {f"{IG}.search", f"{IG}.ingestion"},
+    "internal_guidance/indexing/prepare": {f"{IG}.index", f"{IG}.indexing.apply"},
+    "internal_guidance/indexing/apply": {f"{IG}.indexing.prepare", f"{IG}.intake"},
+    "internal_guidance/index": {
+        f"{IG}.indexing",
+        f"{IG}.ingestion",
+        f"{IG}.intake",
+        f"{IG}.search",
+    },
+    "internal_guidance/search": {f"{IG}.indexing", f"{IG}.ingestion", f"{IG}.intake"},
+    "internal_guidance/ingestion": {f"{IG}.search"},
 }
 
 
@@ -82,7 +102,9 @@ class TestTheTantivyImports:
         assert offenders == []
 
     def test_check_finds_the_schema_module(self):
-        assert "tantivy" in _imports(APP / "index" / "tantivy_schema.py")
+        assert "tantivy" in _imports(
+            APP / "internal_guidance" / "index" / "tantivy_schema.py"
+        )
 
 
 class TestTheQueueConsumerImports:
@@ -133,7 +155,10 @@ class TestTheDomainImports:
         assert offenders == []
 
     def test_check_finds_a_domain_import(self):
-        assert _imports_any(APP / "search" / "service.py", {"app.index"})
+        assert _imports_any(
+            APP / "internal_guidance" / "search" / "service.py",
+            {"app.internal_guidance.index"},
+        )
 
     @pytest.mark.parametrize(
         ("source", "package"),

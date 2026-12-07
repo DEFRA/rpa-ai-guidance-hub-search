@@ -26,10 +26,10 @@ from collections.abc import Sequence
 
 from app import config as app_config
 from app.common import mongo, s3
-from app.indexing import jobs
-from app.indexing.apply import document_applier
-from app.indexing.prepare import document_preparer
-from app.records import ids, models
+from app.internal_guidance.indexing import jobs
+from app.internal_guidance.indexing.apply import document_applier
+from app.internal_guidance.indexing.prepare import document_preparer
+from app.internal_guidance.records import ids, models
 
 
 def main(argv: Sequence[str] | None = None) -> None:

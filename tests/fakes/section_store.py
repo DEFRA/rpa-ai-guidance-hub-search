@@ -2,7 +2,7 @@
 
 from collections.abc import Sequence
 
-from app.records import ids, models
+from app.internal_guidance.records import ids, models
 
 
 class InMemorySectionStore:

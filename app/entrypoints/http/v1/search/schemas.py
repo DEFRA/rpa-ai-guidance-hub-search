@@ -19,9 +19,9 @@ import uuid
 import pydantic
 from pydantic import alias_generators
 
-from app.index import chunk_index
-from app.records import models
-from app.search import service
+from app.internal_guidance.index import chunk_index
+from app.internal_guidance.records import models
+from app.internal_guidance.search import service
 
 TOO_MANY_MATCHES = "Too many matches. Be more specific."
 

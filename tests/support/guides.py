@@ -4,10 +4,12 @@ import datetime as dt
 import pathlib
 import uuid
 
-from app.indexing import jobs
-from app.records import ids, models
+from app.internal_guidance.indexing import jobs
+from app.internal_guidance.records import ids, models
 
-FIXTURES = pathlib.Path(__file__).parent.parent / "indexing" / "prepare" / "fixtures"
+FIXTURES = (
+    pathlib.Path(__file__).parent.parent / "internal_guidance" / "intake" / "fixtures"
+)
 GUIDE = FIXTURES / "guide.md"
 GOLDEN_SECTIONS = FIXTURES / "guide.sections.golden.jsonl"
 GOLDEN_CHUNKS = FIXTURES / "guide.packed-800-v4.golden.jsonl"
