@@ -6,7 +6,8 @@ version's removal. The index holds one version per doc; the version is in the
 body or query, not the path, so the paths stay the same when more are kept.
 
 These do what `PUT` and `DELETE /documents/{documentId}/versions/{versionId}`
-do, which stay as they are for the callers that use them. Mounted only when
+do, which stay as they are for the callers that use them
+(`v1/ingestion/router.py` says why both exist). Mounted only when
 `INGESTION_MODE` is `http`.
 """
 
@@ -15,9 +16,9 @@ from typing import Annotated
 import fastapi
 
 from app.entrypoints.http import dependencies
-from app.entrypoints.http.internal_guidance_v1.ingestion import schemas
 from app.entrypoints.http.v1.ingestion import router as ingestion_v1
 from app.entrypoints.http.v1.ingestion import schemas as schemas_v1
+from app.entrypoints.http.v1.internal_guidance.ingestion import schemas
 from app.internal_guidance.index import index_schema
 from app.internal_guidance.intake import guide_cms
 from app.internal_guidance.records import ids

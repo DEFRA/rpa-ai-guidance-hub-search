@@ -9,7 +9,8 @@ These answer as `GET /v1/search` and `GET /v1/documents/{documentId}/matches` do
 with the same response bodies, dependencies and handling (`answer_search` and
 `find_matches`), and only rename the parameters: `documentId` for `tag`,
 `collapse=documentId` for `group=document`, and `size` and `from` for `limit` and
-`offset`. The `/v1` routes stay as they are for the callers that use them.
+`offset`. The `/v1` routes stay as they are for the callers that use them;
+`v1/search/router.py` says why both exist.
 
 Only published documents are found for now.
 """

@@ -1,4 +1,12 @@
-"""HTTP routes the CMS uses to index and delete document versions."""
+"""HTTP routes the CMS uses to index and delete document versions.
+
+`v1/internal_guidance/ingestion/` has the same routes again, under
+`/v1/internal-guidance/docs` with the version in the body or query, so that each
+index type gets routes of its own. Both exist because the CMS and the dev
+orchestrator's publish script call these, and they must not change until those
+have moved; then these can be retired. Both routers call `queue_index` and
+`queue_removal`, so a fix to how a request is queued is made once, here.
+"""
 
 import logging
 from typing import Annotated, Any

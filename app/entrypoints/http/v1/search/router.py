@@ -3,6 +3,13 @@ grouped by document, and title search. `GET /v1/documents/{documentId}/matches`:
 every place the words are in one document.
 
 Only published documents are found for now.
+
+`v1/internal_guidance/search/` has the same routes again, under
+`/v1/internal-guidance` with OpenSearch's parameter names, so that each index
+type gets routes of its own. Both exist because the UI calls these, and they
+must not change until it has moved; then these can be retired. Both routers
+declare only their own parameters and call `answer_search` and `find_matches`,
+so a fix to how a search is answered is made once, here.
 """
 
 import enum

@@ -12,13 +12,13 @@ from app import config as app_config
 from app.common import metrics, mongo, s3, sqs
 from app.entrypoints import queue_consumers
 from app.entrypoints.http import health, metrics_middleware, middleware
-from app.entrypoints.http.internal_guidance_v1.ingestion import (
+from app.entrypoints.http.v1.ingestion import router as ingestion_router
+from app.entrypoints.http.v1.internal_guidance.ingestion import (
     router as internal_guidance_ingestion_router,
 )
-from app.entrypoints.http.internal_guidance_v1.search import (
+from app.entrypoints.http.v1.internal_guidance.search import (
     router as internal_guidance_search_router,
 )
-from app.entrypoints.http.v1.ingestion import router as ingestion_router
 from app.entrypoints.http.v1.search import router as search_router
 from app.internal_guidance.index import active_index, builds
 
