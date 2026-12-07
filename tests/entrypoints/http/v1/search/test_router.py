@@ -8,10 +8,10 @@ import pytest
 
 import app.entrypoints.fastapi
 from app.common import log_utils
+from app.entrypoints.http.v1.search import router
 from app.index import active_index
 from app.records import models
 from app.search import document_matches, service
-from app.search.v1 import router
 from tests.fakes import chunk_index as fake_chunk_index
 from tests.fakes import section_store as fake_section_store
 from tests.support import chunks as fixtures

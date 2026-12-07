@@ -5,7 +5,7 @@ import json
 import httpx2
 import pytest
 
-from app.ingestion import schemas
+from app.entrypoints.http.v1.ingestion import schemas
 from scripts import send_document
 from tests.support import guides
 

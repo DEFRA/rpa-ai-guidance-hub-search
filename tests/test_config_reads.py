@@ -1,6 +1,6 @@
 """Only entry points read the config; everything else is handed it.
 
-FastAPI routes and dependencies take `app_config.Config`, which injects it.
+FastAPI routes and dependencies take `dependencies.Config`, which injects it.
 Anything else takes the config, or the values it needs, as a parameter.
 """
 

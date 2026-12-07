@@ -8,7 +8,7 @@ import pytest
 
 from app import config as app_config
 from app.entrypoints import fastapi as entrypoint
-from app.ingestion import event_queue
+from app.entrypoints.http import dependencies
 from app.ingestion import models as ingestion_models
 from tests.support import guides
 
@@ -50,7 +50,7 @@ def queue():
 
 def _client(queue, mode=app_config.IngestionMode.HTTP):
     app = entrypoint.create_app(mode)
-    app.dependency_overrides[event_queue.get_indexing_queue] = lambda: queue
+    app.dependency_overrides[dependencies.get_indexing_queue] = lambda: queue
     return fastapi.testclient.TestClient(app)
 
 
@@ -212,3 +212,29 @@ class TestS3Mode:
         assert client.put(PATH, json=_body()).status_code == 404
         assert client.delete(PATH).status_code == 404
         assert queue.sent == []
+
+
+class TestVersionPrefix:
+    """The `/v1` prefix is optional; both paths reach the same handlers."""
+
+    def test_index_is_served_with_the_prefix(self, client, queue):
+        response = client.put(f"/v1{PATH}", json=_body())
+
+        assert response.status_code == 202
+        assert response.json()["operation"] == "index"
+        assert len(queue.sent) == 1
+
+    def test_delete_is_served_with_the_prefix(self, client, queue):
+        response = client.delete(f"/v1{PATH}")
+
+        assert response.status_code == 202
+        assert response.json()["operation"] == "delete"
+        assert len(queue.sent) == 1
+
+    def test_only_the_unprefixed_paths_are_in_the_schema(self, client):
+        paths = client.get("/openapi.json").json()["paths"]
+
+        path = "/documents/{documentId}/versions/{versionId}"
+
+        assert path in paths
+        assert f"/v1{path}" not in paths

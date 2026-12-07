@@ -4,7 +4,8 @@ import fastapi
 import pytest
 from starlette import testclient
 
-from app.common import metrics, metrics_middleware
+from app.common import metrics
+from app.entrypoints.http import metrics_middleware
 
 
 @pytest.fixture

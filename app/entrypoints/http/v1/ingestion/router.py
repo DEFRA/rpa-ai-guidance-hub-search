@@ -5,10 +5,11 @@ from typing import Annotated, Any
 
 import fastapi
 
-from app import config as app_config
 from app.common import tracing
+from app.entrypoints.http import dependencies
+from app.entrypoints.http.v1.ingestion import schemas
 from app.indexing.prepare import guide_cms, guide_content
-from app.ingestion import event_queue, models, schemas
+from app.ingestion import event_queue, models
 from app.records import ids
 
 logger = logging.getLogger(__name__)
@@ -16,6 +17,9 @@ logger = logging.getLogger(__name__)
 router = fastapi.APIRouter(tags=["ingestion"])
 
 PATH = "/documents/{documentId}/versions/{versionId}"
+# The version prefix is optional: both paths reach the same handler, and only the
+# unprefixed one is in the OpenAPI schema.
+VERSIONED_PATH = f"/v1{PATH}"
 
 DocumentId = Annotated[guide_cms.CmsId, fastapi.Path(alias="documentId")]
 VersionId = Annotated[guide_cms.CmsId, fastapi.Path(alias="versionId")]
@@ -28,6 +32,12 @@ UNAVAILABLE: dict[int | str, dict[str, Any]] = {
 
 
 @router.put(
+    VERSIONED_PATH,
+    status_code=fastapi.status.HTTP_202_ACCEPTED,
+    responses=UNAVAILABLE,
+    include_in_schema=False,
+)
+@router.put(
     PATH,
     status_code=fastapi.status.HTTP_202_ACCEPTED,
     responses=UNAVAILABLE,
@@ -36,8 +46,8 @@ async def index_version(
     document_id: DocumentId,
     version_id: VersionId,
     body: schemas.IndexRequest,
-    queue: event_queue.IndexingQueueDep,
-    config: app_config.Config,
+    queue: dependencies.IndexingQueue,
+    config: dependencies.Config,
 ) -> schemas.Accepted:
     """Queue this version to be prepared, then indexed."""
     bucket, _ = guide_content.parse_s3_url(body.content_url)
@@ -62,6 +72,12 @@ async def index_version(
 
 
 @router.delete(
+    VERSIONED_PATH,
+    status_code=fastapi.status.HTTP_202_ACCEPTED,
+    responses=UNAVAILABLE,
+    include_in_schema=False,
+)
+@router.delete(
     PATH,
     status_code=fastapi.status.HTTP_202_ACCEPTED,
     responses=UNAVAILABLE,
@@ -69,7 +85,7 @@ async def index_version(
 async def delete_version(
     document_id: DocumentId,
     version_id: VersionId,
-    queue: event_queue.IndexingQueueDep,
+    queue: dependencies.IndexingQueue,
 ) -> schemas.Accepted:
     """Queue this version's removal, at every status, from the index and staged files."""
     event = schemas.delete_event(

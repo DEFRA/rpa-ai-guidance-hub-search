@@ -230,7 +230,7 @@ prepare:  source reader -> SourceDocument -> sectioning -> SectionRecord (stored
                          chunking strategy -> ChunkSet (staged) -> ApplyJob
 apply:    ApplyJob -> staged ChunkSet -> index build (published)
 
-indexing (write)   search (read)  ->  search/v1 (GET /v1/search)
+indexing (write)   search (read)  ->  entrypoints/http/v1/search (GET /v1/search)
         \              /
      records, index, matching
 ```
@@ -249,8 +249,8 @@ indexing (write)   search (read)  ->  search/v1 (GET /v1/search)
   (always UUIDv7). A source without its own, such as GOV.UK content, mints
   deterministic UUIDv5s under its own namespace (`ids.minted_id`), so the
   same content always gets the same ids and sources never collide.
-- **`app/ingestion/`** is how guide versions arrive: the HTTP routes, the
-  indexing queue's guide events (`models.py`) they send, and the preparation
+- **`app/ingestion/`** is how guide versions arrive: the indexing queue's
+  guide events (`models.py`) the HTTP routes (`entrypoints/http/v1/ingestion/`) send, and the preparation
   that handles each (see [Indexing](#indexing)).
 - **`app/indexing/`** indexes a version in two steps (`stages.py`), so that
   preparing scales out while a single writer applies. `models.py` holds the
@@ -267,8 +267,9 @@ indexing (write)   search (read)  ->  search/v1 (GET /v1/search)
     `DocumentApplier` refuses chunks from any strategy but
     `index_schema.CHUNK_STRATEGY`, and `publish` applies a job to the active
     build and publishes the result. It never reads a source or chunks.
-- **`app/search/`** answers queries from the index. `app/search/v1/` is the HTTP
-  contract; a breaking change is a new `v2/` beside it.
+- **`app/search/`** answers queries from the index.
+  `app/entrypoints/http/v1/` is the HTTP contract; a breaking change is a
+  new `http/v2/` beside it.
 - **`app/index/`** is the index itself: its fields and `SCHEMA_VERSION`, the
   `ChunkIndex` protocols, the Tantivy engine, and its builds in S3 and the
   active build in MongoDB, both keyed by schema version. Each replica checks
@@ -276,7 +277,9 @@ indexing (write)   search (read)  ->  search/v1 (GET /v1/search)
   swaps in a newer one.
 - **`app/matching/`** decides what counts as a match, for the engine and for
   excerpts alike.
-- **`app/entrypoints/`** runs the app: FastAPI (`fastapi.py`) and the queue
+- **`app/entrypoints/`** runs the app: FastAPI (`fastapi.py`, with the routes,
+  their schemas and dependencies in `http/`, the only code that knows FastAPI)
+  and the queue
   consumers (`queue_consumers.py`), which hand each message's event to its
   sub-domain. A queue is an entry point, not a domain.
 
@@ -419,7 +422,7 @@ the library's `AWS_EMF_*` variables, which CDP sets; `AWS_EMF_ENVIRONMENT=local`
 them to stdout.
 
 Nothing in a route or handler knows about metrics. Requests are timed by a middleware
-(`metrics_middleware`), and each queue's messages by the consumer's hooks
+(`entrypoints/http/metrics_middleware`), and each queue's messages by the consumer's hooks
 (`queue_consumers.hooks`). To time or count something else, call `metrics.millis` or
 `metrics.counter` where it happens.
 
