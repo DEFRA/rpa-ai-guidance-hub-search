@@ -9,7 +9,7 @@ import fastapi
 import uvicorn
 
 from app import config as app_config
-from app.common import mongo, s3, sqs, tracing
+from app.common import metrics, metrics_middleware, mongo, s3, sqs, tracing
 from app.entrypoints import queue_consumers
 from app.health import router as health_router
 from app.index import active_index, builds
@@ -79,7 +79,10 @@ def create_app(
     if ingestion_mode is None:
         ingestion_mode = config.ingestion_mode
 
+    metrics.configure(enabled=config.enable_metrics)
+
     app = fastapi.FastAPI(lifespan=lifespan, title="RPA Guidance Hub Search API")
+    app.add_middleware(metrics_middleware.RequestDurationMiddleware, skip={"/health"})
     app.add_middleware(tracing.TraceIdMiddleware, header=config.tracing_header)
     app.include_router(health_router.router)
     app.include_router(search_v1_router.router)

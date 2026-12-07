@@ -16,9 +16,13 @@ A heartbeat keeps a message hidden while its handler runs, however long that
 takes, so a slow message is never handed to another consumer meanwhile. On
 shutdown each waits up to `SQS_SHUTDOWN_TIMEOUT_SECONDS` for handlers in
 flight; uvicorn's graceful shutdown is given longer (`entrypoints.fastapi`).
+
+Each queue's messages are timed from receipt until acknowledged (`MessageDuration`)
+and its failures counted (`MessageFailed`), both by queue.
 """
 
 import logging
+import time
 from collections.abc import Awaitable, Callable, Sequence
 from typing import TYPE_CHECKING, Any, Protocol
 
@@ -42,7 +46,14 @@ if TYPE_CHECKING:
 
 logger = logging.getLogger(__name__)
 
-FAILED_METRIC = "IngestionFailed"
+FAILED_METRIC = "MessageFailed"
+DURATION_METRIC = "MessageDuration"
+
+INDEXING_QUEUE = "indexing"
+"""The indexing queue's `Queue` metric dimension."""
+
+INDEX_SYNC_QUEUE = "index_sync"
+"""The index sync queue's `Queue` metric dimension."""
 
 PREPARE_CONCURRENCY = 4
 """Messages the preparation worker handles at once: the most one poll returns.
@@ -86,7 +97,7 @@ def indexing_queue(
         receive=receive or consumer_config.Receive(max_messages=PREPARE_CONCURRENCY),
         heartbeat=HEARTBEAT,
         shutdown_timeout=config.sqs_shutdown_timeout_seconds,
-        hooks=hooks(config),
+        hooks=hooks(INDEXING_QUEUE),
         client=sqs_client,
     )
 
@@ -118,7 +129,7 @@ def index_sync_queue(
         receive=receive or INDEX_SYNC_RECEIVE,
         heartbeat=HEARTBEAT,
         shutdown_timeout=config.sqs_shutdown_timeout_seconds,
-        hooks=hooks(config),
+        hooks=hooks(INDEX_SYNC_QUEUE),
         client=sqs_client,
     )
 
@@ -209,14 +220,25 @@ def _traced[Event: cloudevents.CloudEvent](
     return handle_message
 
 
-def hooks(config: app_config.AppConfig) -> consumer_hooks.Hooks:
-    """Counts each failed message, when metrics are on.
+def hooks(queue: str) -> consumer_hooks.Hooks:
+    """Times each acknowledged message and counts each failed one, by `queue`.
 
-    The consumer logs a failure itself only when no hook is installed, so the
-    hook logs it too.
+    A message is timed from receipt until it is acknowledged. The consumer logs a
+    failure itself only when no hook is installed, so the failure hook logs it.
     """
-    if not config.enable_metrics:
-        return consumer_hooks.Hooks()
+    started: dict[str, float] = {}
+    dimensions = {"Queue": queue}
+
+    async def note_receipt(item: message.Message[Any]) -> None:
+        started[item.message_id] = time.perf_counter()
+
+    async def time_message(item: message.Message[Any]) -> None:
+        began = started.pop(item.message_id, None)
+
+        if began is not None:
+            elapsed = (time.perf_counter() - began) * 1000
+
+            await metrics.millis(DURATION_METRIC, elapsed, dimensions)
 
     async def count_failure(
         error: Exception, failed: Sequence[message.Message[Any]]
@@ -226,9 +248,17 @@ def hooks(config: app_config.AppConfig) -> consumer_hooks.Hooks:
             ", ".join(item.message_id for item in failed),
             exc_info=error,
         )
-        metrics.counter(FAILED_METRIC, len(failed))
 
-    return consumer_hooks.Hooks(on_processing_error=count_failure)
+        for item in failed:
+            started.pop(item.message_id, None)
+
+        await metrics.counter(FAILED_METRIC, len(failed), dimensions)
+
+    return consumer_hooks.Hooks(
+        on_message_received=note_receipt,
+        on_message_processed=time_message,
+        on_processing_error=count_failure,
+    )
 
 
 def _preparer_for(
