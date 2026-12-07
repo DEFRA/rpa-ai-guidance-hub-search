@@ -6,10 +6,10 @@ section or collapsed by doc, and title search.
 in one doc.
 
 These answer as `GET /v1/search` and `GET /v1/documents/{documentId}/matches` do,
-with the same response bodies and dependencies, and only rename the
-parameters: `documentId` for `tag`, `collapse=documentId` for `group=document`,
-and `size` and `from` for `limit` and `offset`. The `/v1` routes stay as they are
-for the callers that use them.
+with the same response bodies, dependencies and handling (`answer_search` and
+`find_matches`), and only rename the parameters: `documentId` for `tag`,
+`collapse=documentId` for `group=document`, and `size` and `from` for `limit` and
+`offset`. The `/v1` routes stay as they are for the callers that use them.
 
 Only published documents are found for now.
 """
@@ -23,14 +23,9 @@ import fastapi
 from app.entrypoints.http.v1.search import router as search_v1
 from app.entrypoints.http.v1.search import schemas
 from app.internal_guidance.index import chunk_index, index_schema
-from app.internal_guidance.records import ids, models
 from app.internal_guidance.search import document_matches, service
 
 router = fastapi.APIRouter(prefix=f"/v1/{index_schema.INDEX}", tags=["search"])
-
-_MAX_QUERY_LENGTH = 500
-_MAX_SECTIONS_PER_DOCUMENT = 20
-_STATUSES = frozenset({models.DocumentStatus.PUBLISHED})
 
 SearchService = Annotated[
     service.SearchService, fastapi.Depends(search_v1.get_search_service)
@@ -55,14 +50,16 @@ async def search(
     q: Annotated[
         str | None,
         fastapi.Query(
-            max_length=_MAX_QUERY_LENGTH,
+            max_length=search_v1.MAX_QUERY_LENGTH,
             description="Words to find, like Word's Find: any case, anywhere in a "
             "word, several words as one phrase",
         ),
     ] = None,
     title: Annotated[
         str | None,
-        fastapi.Query(max_length=_MAX_QUERY_LENGTH, description="A title to look up"),
+        fastapi.Query(
+            max_length=search_v1.MAX_QUERY_LENGTH, description="A title to look up"
+        ),
     ] = None,
     document_id: Annotated[
         uuid.UUID | None,
@@ -81,7 +78,7 @@ async def search(
         int,
         fastapi.Query(
             ge=1,
-            le=_MAX_SECTIONS_PER_DOCUMENT,
+            le=search_v1.MAX_SECTIONS_PER_DOCUMENT,
             description="With `collapse=documentId`: how many of each document's "
             "sections to give, best first",
         ),
@@ -100,52 +97,17 @@ async def search(
     | schemas.TitleSearchResponse
 ):
     """Give exactly one of `q` (word search) or `title` (title search)."""
-    if (q is None) == (title is None):
-        raise fastapi.HTTPException(
-            status_code=fastapi.status.HTTP_422_UNPROCESSABLE_CONTENT,
-            detail="Give exactly one of q or title",
-        )
-
-    if collapse is not None and title is not None:
-        raise fastapi.HTTPException(
-            status_code=fastapi.status.HTTP_422_UNPROCESSABLE_CONTENT,
-            detail="collapse is for word search (q) only",
-        )
-
-    if title is not None:
-        titles = await search_service.search_titles(
-            service.TitleSearch(text=title, statuses=_STATUSES, limit=size),
-        )
-
-        return schemas.TitleSearchResponse.from_model(titles)
-
-    if collapse is Collapse.DOCUMENT_ID:
-        return await _search_documents(
-            search_service,
-            service.DocumentSearch(
-                text=q or "",
-                statuses=_STATUSES,
-                tag=document_id,
-                limit=size,
-                offset=from_,
-                sections=sections,
-            ),
-        )
-
-    try:
-        words = await search_service.search_words(
-            service.WordSearch(
-                text=q or "",
-                statuses=_STATUSES,
-                tag=document_id,
-                limit=size,
-                offset=from_,
-            ),
-        )
-    except service.TooManyMatchesError as e:
-        return schemas.WordSearchResponse.too_many(e)
-
-    return schemas.WordSearchResponse.from_model(words)
+    return await search_v1.answer_search(
+        search_service,
+        q=q,
+        title=title,
+        document_id=document_id,
+        grouped=collapse is Collapse.DOCUMENT_ID,
+        grouping_name="collapse",
+        sections=sections,
+        size=size,
+        offset=from_,
+    )
 
 
 @router.get(
@@ -158,7 +120,7 @@ async def matches(
     q: Annotated[
         str,
         fastapi.Query(
-            max_length=_MAX_QUERY_LENGTH,
+            max_length=search_v1.MAX_QUERY_LENGTH,
             description="Words to find, like Word's Find: any case, anywhere in a "
             "word, several words as one phrase; exact matches only",
         ),
@@ -168,24 +130,4 @@ async def matches(
 
     404 when no published version of the document is indexed.
     """
-    found = await finder.matches_in(ids.DocumentId(document_id), q, _STATUSES)
-
-    if found is None:
-        raise fastapi.HTTPException(
-            status_code=fastapi.status.HTTP_404_NOT_FOUND,
-            detail="No document indexed with this ID",
-        )
-
-    return schemas.DocumentMatchesResponse.from_model(found)
-
-
-async def _search_documents(
-    search_service: service.SearchService,
-    request: service.DocumentSearch,
-) -> schemas.DocumentSearchResponse:
-    try:
-        documents = await search_service.search_documents(request)
-    except service.TooManyMatchesError as e:
-        return schemas.DocumentSearchResponse.too_many(e)
-
-    return schemas.DocumentSearchResponse.from_model(documents)
+    return await search_v1.find_matches(finder, document_id, q)

@@ -13,7 +13,7 @@ import app.entrypoints.fastapi
 from app.common import log_utils
 from app.entrypoints.http.v1.search import router as search_v1
 from app.internal_guidance.index import active_index
-from app.internal_guidance.records import models
+from app.internal_guidance.records import ids, models
 from app.internal_guidance.search import document_matches, service
 from tests.fakes import chunk_index as fake_chunk_index
 from tests.fakes import section_store as fake_section_store
@@ -26,7 +26,21 @@ CLAIMS = fixtures.document(
     [
         Section("1 Overview", 1, ("Check the land use first.",)),
         Section("1.1 Scope", 2, ("Who it is for.",)),
+        Section("2 Mapping", 1, ("Map the land before you claim.",)),
+        Section("3 Records", 1, ("Keep land records for six years.",)),
     ],
+)
+WOODLAND_ID = ids.DocumentId(uuid.UUID("0199b8a2-0000-7000-8000-0000000000bb"))
+WOODLAND = fixtures.document(
+    [
+        Section("1 Planting", 1, ("Plant trees on the land.",)),
+        Section("2 Payments", 1, ("Land grants are paid yearly.",)),
+    ],
+    fixtures.header(
+        document_id=WOODLAND_ID,
+        version_id=ids.VersionId(uuid.UUID("0199b8a2-0000-7000-8000-0000000000bc")),
+        title="Woodland Claims Guidance",
+    ),
 )
 DRAFT_ID = uuid.UUID("0199b8a2-0000-7000-8000-0000000000aa")
 DRAFT = fixtures.document(
@@ -37,12 +51,15 @@ DRAFT = fixtures.document(
         title="Woodland Guidance",
     ),
 )
+# Five published sections hold "land": three in CLAIMS, then two in WOODLAND.
+LAND_SECTIONS = ["Overview", "Mapping", "Records", "Planting", "Payments"]
 
 
 @pytest.fixture
 async def index():
     built = fake_chunk_index.InMemoryChunkIndex()
     await built.replace_document(*CLAIMS)
+    await built.replace_document(*WOODLAND)
     await built.replace_document(*DRAFT)
     return built
 
@@ -73,29 +90,41 @@ def _without_query_id(body):
     return {name: value for name, value in body.items() if name != "queryId"}
 
 
+def _search(client, **params):
+    response = client.get(SEARCH, params=params)
+
+    assert response.status_code == 200
+
+    return response.json()
+
+
+def _headings(body):
+    return [hit["heading"] for hit in body["results"]]
+
+
 class TestSearch:
     @pytest.mark.parametrize(
         ("params", "v1_params"),
         [
-            pytest.param({"q": "land use"}, {"q": "land use"}, id="words"),
+            pytest.param({"q": "land"}, {"q": "land"}, id="words"),
             pytest.param(
-                {"q": "who", "documentId": str(fixtures.DOCUMENT_ID)},
-                {"q": "who", "tag": str(fixtures.DOCUMENT_ID)},
+                {"q": "land", "documentId": str(WOODLAND_ID)},
+                {"q": "land", "tag": str(WOODLAND_ID)},
                 id="inside-a-document",
             ),
             pytest.param(
-                {"q": "the", "size": 1, "from": 0},
-                {"q": "the", "limit": 1, "offset": 0},
+                {"q": "land", "size": 2, "from": 2},
+                {"q": "land", "limit": 2, "offset": 2},
                 id="paged",
             ),
             pytest.param(
-                {"q": "land", "collapse": "documentId", "sections": 1},
-                {"q": "land", "group": "document", "sections": 1},
+                {"q": "land", "collapse": "documentId", "sections": 2, "size": 1},
+                {"q": "land", "group": "document", "sections": 2, "limit": 1},
                 id="collapsed",
             ),
             pytest.param(
-                {"title": "clams guidance", "size": 2},
-                {"title": "clams guidance", "limit": 2},
+                {"title": "claims guidance", "size": 1},
+                {"title": "claims guidance", "limit": 1},
                 id="titles",
             ),
         ],
@@ -108,18 +137,66 @@ class TestSearch:
         assert response.json()["results"]
         assert _without_query_id(response.json()) == _without_query_id(v1.json())
 
-    def test_from_skips_results_as_offset_does(self, client):
-        response = client.get(SEARCH, params={"q": "the", "from": 1})
-        v1 = client.get("/v1/search", params={"q": "the", "offset": 1})
+    def test_finds_every_published_document_without_a_document_id(self, client):
+        body = _search(client, q="land")
 
-        assert response.json()["results"] == v1.json()["results"] == []
-        assert response.json()["total"] == v1.json()["total"] == 1
+        assert _headings(body) == LAND_SECTIONS
+        assert body["total"] == 5
+
+    def test_document_id_searches_inside_that_document_only(self, client):
+        body = _search(client, q="land", documentId=str(WOODLAND_ID))
+
+        assert _headings(body) == ["Planting", "Payments"]
+        assert {hit["documentId"] for hit in body["results"]} == {str(WOODLAND_ID)}
+        assert body["total"] == 2
+
+    def test_size_limits_the_page(self, client):
+        body = _search(client, q="land", size=2)
+
+        assert _headings(body) == LAND_SECTIONS[:2]
+        assert body["total"] == 5
+
+    def test_from_skips_results(self, client):
+        body = _search(client, q="land", size=2, **{"from": 2})
+
+        assert _headings(body) == LAND_SECTIONS[2:4]
+        assert body["total"] == 5
+
+    @pytest.mark.parametrize("count", [1, 2])
+    def test_sections_limits_each_collapsed_document(self, client, count):
+        body = _search(client, q="land", collapse="documentId", sections=count)
+
+        assert [
+            (document["documentId"], len(document["sections"]))
+            for document in body["results"]
+        ] == [(str(fixtures.DOCUMENT_ID), count), (str(WOODLAND_ID), count)]
+
+    def test_size_counts_collapsed_documents(self, client):
+        body = _search(client, q="land", collapse="documentId", size=1)
+
+        (document,) = body["results"]
+        assert document["documentId"] == str(fixtures.DOCUMENT_ID)
+        assert [hit["heading"] for hit in document["sections"]] == LAND_SECTIONS[:3]
+        assert body["total"] == 2
+
+    @pytest.mark.parametrize(
+        ("size", "titles"),
+        [
+            pytest.param(1, ["Claims Guidance"], id="one"),
+            pytest.param(2, ["Claims Guidance", "Woodland Claims Guidance"], id="two"),
+        ],
+    )
+    def test_size_limits_titles(self, client, size, titles):
+        body = _search(client, title="claims guidance", size=size)
+
+        assert [hit["documentTitle"] for hit in body["results"]] == titles
 
     def test_finds_only_published_documents(self, client):
-        response = client.get(SEARCH, params={"q": "land"})
+        body = _search(client, q="land")
 
-        assert {hit["documentTitle"] for hit in response.json()["results"]} == {
+        assert {hit["documentTitle"] for hit in body["results"]} == {
             "Claims Guidance",
+            "Woodland Claims Guidance",
         }
 
     def test_says_when_there_are_too_many_matches(self, client, mocker):

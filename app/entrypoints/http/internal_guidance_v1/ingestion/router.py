@@ -15,9 +15,9 @@ from typing import Annotated
 import fastapi
 
 from app.entrypoints.http import dependencies
-from app.entrypoints.http.internal_guidance_v1 import docs_schemas
-from app.entrypoints.http.v1.ingestion import router as ingestion
-from app.entrypoints.http.v1.ingestion import schemas
+from app.entrypoints.http.internal_guidance_v1.ingestion import schemas
+from app.entrypoints.http.v1.ingestion import router as ingestion_v1
+from app.entrypoints.http.v1.ingestion import schemas as schemas_v1
 from app.internal_guidance.index import index_schema
 from app.internal_guidance.intake import guide_cms
 from app.internal_guidance.records import ids
@@ -33,16 +33,16 @@ VersionId = Annotated[guide_cms.CmsId, fastapi.Query(alias="versionId")]
 @router.put(
     PATH,
     status_code=fastapi.status.HTTP_202_ACCEPTED,
-    responses=ingestion.UNAVAILABLE,
+    responses=ingestion_v1.UNAVAILABLE,
 )
 async def index_doc(
     document_id: DocumentId,
-    body: docs_schemas.DocIndexRequest,
+    body: schemas.DocIndexRequest,
     queue: dependencies.IndexingQueue,
     config: dependencies.Config,
-) -> schemas.Accepted:
+) -> schemas_v1.Accepted:
     """Queue this version to be prepared, then indexed."""
-    return await ingestion.queue_index(
+    return await ingestion_v1.queue_index(
         ids.DocumentId(document_id),
         ids.VersionId(body.version_id),
         body,
@@ -54,14 +54,14 @@ async def index_doc(
 @router.delete(
     PATH,
     status_code=fastapi.status.HTTP_202_ACCEPTED,
-    responses=ingestion.UNAVAILABLE,
+    responses=ingestion_v1.UNAVAILABLE,
 )
 async def delete_doc(
     document_id: DocumentId,
     version_id: VersionId,
     queue: dependencies.IndexingQueue,
-) -> schemas.Accepted:
+) -> schemas_v1.Accepted:
     """Queue this version's removal, at every status, from the index and staged files."""
-    return await ingestion.queue_removal(
+    return await ingestion_v1.queue_removal(
         ids.DocumentId(document_id), ids.VersionId(version_id), queue
     )
