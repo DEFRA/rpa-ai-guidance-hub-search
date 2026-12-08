@@ -43,6 +43,7 @@ from boto3.s3 import transfer
 from pymongo import errors as pymongo_errors
 
 from app import config as app_config
+from app.common import log_events
 from app.internal_guidance.index import index_schema
 
 if TYPE_CHECKING:
@@ -107,7 +108,11 @@ class IndexBuildService:
         if build_id is not None:
             await self._store.download(build_id, directory)
 
-        logger.info("Downloaded index build %s", build_id or "(none)")
+        logger.info(
+            "Downloaded index build %s",
+            build_id,
+            extra=log_events.event("index_build_downloaded", reference=build_id),
+        )
 
     async def load(self, directory: pathlib.Path) -> BuildId | None:
         """Downloads the active build into `directory`; None when there is none yet."""
@@ -132,7 +137,13 @@ class IndexBuildService:
             msg = f"build {base} is no longer active; discarded build {build_id}"
             raise LostSwapError(msg)
 
-        logger.info("Published index build %s (from %s)", build_id, base or "(none)")
+        logger.info(
+            "Published index build %s",
+            build_id,
+            extra=log_events.event(
+                "index_build_published", reference=build_id, base_build_id=base
+            ),
+        )
         return build_id
 
 

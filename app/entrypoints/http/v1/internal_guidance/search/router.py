@@ -32,7 +32,7 @@ SearchService = Annotated[
     service.SearchService, fastapi.Depends(search_v1.get_search_service)
 ]
 MatchFinder = Annotated[
-    document_matches.DocumentMatchFinder, fastapi.Depends(search_v1.get_match_finder)
+    document_matches.MatchFinder, fastapi.Depends(search_v1.get_match_finder)
 ]
 
 

@@ -15,6 +15,7 @@ import logging
 import pathlib
 import shutil
 
+from app.common import log_events
 from app.internal_guidance.index import builds, chunk_index, index_schema, tantivy_index
 
 logger = logging.getLogger(__name__)
@@ -68,10 +69,14 @@ async def refresh(
             keep.add(_build_id or _EMPTY)
 
         logger.info(
-            "Serving index schema v%d build %s (was %s)",
-            index_schema.SCHEMA_VERSION,
-            build_id or "(none)",
-            _build_id or "(none)",
+            "Serving index build %s",
+            build_id,
+            extra=log_events.event(
+                "index_build_serving",
+                schema_version=index_schema.SCHEMA_VERSION,
+                reference=build_id,
+                previous_build_id=_build_id,
+            ),
         )
 
         _index, _build_id = index, build_id
@@ -95,7 +100,11 @@ async def poll(
         try:
             await refresh(directory, index_builds)
         except Exception:
-            logger.exception("Failed to refresh the index; still serving %s", _build_id)
+            logger.exception(
+                "Failed to refresh the index (serving %s)",
+                _build_id,
+                extra=log_events.failure("index_refresh_failed", reference=_build_id),
+            )
 
 
 def get_chunk_index() -> chunk_index.ChunkIndex:

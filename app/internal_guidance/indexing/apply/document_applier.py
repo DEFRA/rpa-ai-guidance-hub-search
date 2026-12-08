@@ -32,7 +32,7 @@ from collections.abc import Awaitable, Callable, Sequence
 from typing import TYPE_CHECKING
 
 from app import config as app_config
-from app.common import mongo
+from app.common import log_events, mongo
 from app.internal_guidance.index import builds, chunk_index, index_schema, tantivy_index
 from app.internal_guidance.indexing import jobs
 from app.internal_guidance.records import chunk_set_store, chunk_sets, ids
@@ -84,11 +84,14 @@ class DocumentApplier:
 
         if latest is not None and await self._is_superseded(job, latest):
             logger.info(
-                "Skipped %s version %s (%s): version %s has been seen since",
-                job.document_id,
-                job.version_id,
-                job.status,
-                latest,
+                "Skipped superseded version",
+                extra=log_events.event(
+                    "version_skipped",
+                    document_id=job.document_id,
+                    version_id=job.version_id,
+                    status=job.status,
+                    latest_version_id=latest,
+                ),
             )
             return False
 
@@ -110,12 +113,15 @@ class DocumentApplier:
             raise IndexWriteError(job.document_id, job.version_id) from error
 
         logger.info(
-            "Applied %s version %s (%s): %d %s chunks",
-            job.document_id,
-            job.version_id,
-            job.status,
-            len(staged.chunks),
-            job.strategy,
+            "Applied version",
+            extra=log_events.event(
+                "version_applied",
+                document_id=job.document_id,
+                version_id=job.version_id,
+                status=job.status,
+                chunks=len(staged.chunks),
+                strategy=job.strategy,
+            ),
         )
         return True
 
@@ -129,10 +135,13 @@ class DocumentApplier:
 
         if latest is not None and await self._is_superseded(job, latest):
             logger.info(
-                "Nothing to remove for %s version %s: %s was seen",
-                job.document_id,
-                job.version_id,
-                latest,
+                "Skipped removal of superseded version",
+                extra=log_events.event(
+                    "version_removal_skipped",
+                    document_id=job.document_id,
+                    version_id=job.version_id,
+                    latest_version_id=latest,
+                ),
             )
             return False
 
@@ -141,7 +150,14 @@ class DocumentApplier:
         except Exception as error:
             raise IndexWriteError(job.document_id, job.version_id) from error
 
-        logger.info("Removed %s version %s", job.document_id, job.version_id)
+        logger.info(
+            "Removed version",
+            extra=log_events.event(
+                "version_removed",
+                document_id=job.document_id,
+                version_id=job.version_id,
+            ),
+        )
         return True
 
     async def _is_superseded(

@@ -4,7 +4,7 @@ import fastapi
 from starlette import types
 from starlette.middleware import base
 
-from app.common import redaction, tracing
+from app.common import tracing
 
 
 class TraceIdMiddleware(base.BaseHTTPMiddleware):
@@ -21,12 +21,8 @@ class TraceIdMiddleware(base.BaseHTTPMiddleware):
         if req_trace_id:
             tracing.ctx_trace_id.set(req_trace_id)
 
-        tracing.ctx_request.set(
-            {
-                "url": redaction.redact_query(str(request.url)),
-                "method": request.method,
-            }
-        )
+        # The path only: the query string may hold what a person typed.
+        tracing.ctx_request.set({"path": request.url.path, "method": request.method})
 
         response: fastapi.Response = await call_next(request)
         tracing.ctx_response.set({"status_code": response.status_code})

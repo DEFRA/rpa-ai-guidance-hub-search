@@ -11,13 +11,26 @@ Only exact matches (`word_match.find`): a page marks words that are there.
 """
 
 import logging
+from typing import Protocol
 
+from app.common import log_events
 from app.internal_guidance.index import chunk_index
 from app.internal_guidance.records import ids, models, section_store, tables
 from app.internal_guidance.search import service
 from app.matching import word_match
 
 logger = logging.getLogger(__name__)
+
+
+class MatchFinder(Protocol):
+    async def matches_in(
+        self,
+        document_id: ids.DocumentId,
+        text: str,
+        statuses: frozenset[models.DocumentStatus],
+    ) -> service.DocumentMatches | None:
+        """The indexed version's matches; `None` when nothing is indexed for it."""
+        ...
 
 
 class DocumentMatchFinder:
@@ -50,9 +63,12 @@ class DocumentMatchFinder:
 
         if stored is None:
             logger.warning(
-                "Document %s version %s is indexed but has no stored sections",
-                document_id,
-                version_id,
+                "Indexed version has no stored sections",
+                extra=log_events.failure(
+                    "stored_sections_missing",
+                    document_id=document_id,
+                    version_id=version_id,
+                ),
             )
             return None
 

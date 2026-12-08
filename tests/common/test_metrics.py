@@ -1,8 +1,11 @@
 """Metrics for CDP: what each call hands the EMF library, and that a metric that
-cannot be sent never fails the caller."""
+cannot be sent never fails or holds up the caller."""
 
 import json
 import logging
+import queue
+import threading
+import time
 
 import pytest
 from aws_embedded_metrics import storage_resolution
@@ -12,9 +15,22 @@ from aws_embedded_metrics.logger import metrics_logger_factory
 from app.common import metrics
 
 
+def _drain() -> None:
+    """Wait until the sender has sent everything queued so far."""
+    metrics._pending.join()
+
+
 @pytest.fixture(autouse=True)
 def metrics_on(monkeypatch):
     monkeypatch.setattr(metrics, "_enabled", True)
+
+
+@pytest.fixture(autouse=True)
+def _nothing_left_to_send():
+    """So no test's metrics are sent while the next one runs."""
+    yield
+
+    _drain()
 
 
 @pytest.fixture
@@ -40,6 +56,7 @@ class TestEmittingAMetric:
         self, metrics_logger, emit, unit
     ):
         await emit("IngestionFailed", 3)
+        _drain()
 
         metrics_logger.put_metric.assert_called_once_with(
             "IngestionFailed", 3, unit, storage_resolution.StorageResolution.STANDARD
@@ -84,10 +101,53 @@ class TestAMetricThatCannotBeSent:
 
         with caplog.at_level(logging.WARNING, logger="app.common.metrics"):
             await metrics.counter("IngestionFailed")
+            _drain()
 
         [record] = caplog.records
         assert record.getMessage() == "Could not send metric IngestionFailed"
         assert record.exc_info is not None
+
+    async def test_does_not_stop_the_next_being_sent(self, metrics_logger):
+        metrics_logger.flush_sync.side_effect = [OSError("agent away"), None]
+
+        await metrics.counter("MessageFailed")
+        await metrics.counter("MessageFailed")
+        _drain()
+
+        assert metrics_logger.flush_sync.call_count == 2  # noqa: PLR2004
+
+
+class TestASlowAgent:
+    async def test_does_not_hold_up_the_caller(self, metrics_logger):
+        released = threading.Event()
+        metrics_logger.flush_sync.side_effect = lambda: released.wait(5)
+        started = time.perf_counter()
+
+        try:
+            await metrics.counter("MessageFailed")
+            elapsed = time.perf_counter() - started
+        finally:
+            released.set()
+
+        assert elapsed < 1
+
+        _drain()
+
+        metrics_logger.flush_sync.assert_called_once_with()
+
+    async def test_with_too_many_waiting_drops_the_metric(
+        self, mocker, metrics_logger, caplog
+    ):
+        mocker.patch.object(metrics._pending, "put_nowait", side_effect=queue.Full)
+
+        with caplog.at_level(logging.WARNING, logger="app.common.metrics"):
+            await metrics.counter("MessageFailed")
+
+        [record] = caplog.records
+        assert record.getMessage() == (
+            "Dropped metric MessageFailed: too many waiting to be sent"
+        )
+        metrics_logger.flush_sync.assert_not_called()
 
 
 class TestTimingABlock:
@@ -111,6 +171,8 @@ class TestTimingABlock:
         with pytest.raises(RuntimeError, match="database unavailable"):
             await timed_failure()
 
+        _drain()
+
         metrics_logger.put_metric.assert_called_once()
         metrics_logger.flush_sync.assert_called_once_with()
 
@@ -128,6 +190,7 @@ class TestTheRealLibrary:
         )
 
         await metrics.counter("MessagesFailed", 1, {"Queue": "indexing"})
+        _drain()
 
         [line] = capsys.readouterr().out.splitlines()
         emitted = json.loads(line)

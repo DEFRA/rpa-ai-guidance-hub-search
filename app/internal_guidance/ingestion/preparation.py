@@ -19,7 +19,7 @@ from typing import TYPE_CHECKING
 
 from botocore import exceptions as botocore_exceptions
 
-from app.common import cloudevents, s3
+from app.common import cloudevents, log_events, s3
 from app.internal_guidance.indexing import dispatch, stages
 from app.internal_guidance.indexing.prepare import sources
 from app.internal_guidance.ingestion import models
@@ -93,7 +93,13 @@ class PreparationWorker:
                 await self._remove(event)
             case cloudevents.UnknownEvent():
                 logger.info(
-                    "Ignored %s event %s from %s", event.type, event.id, event.source
+                    "Ignored event of unknown type",
+                    extra=log_events.event(
+                        "event_ignored",
+                        event_type=event.type,
+                        event_id=event.id,
+                        event_source=event.source,
+                    ),
                 )
 
     async def _index(self, event: models.GuideVersionPublishedV1) -> None:
@@ -116,9 +122,13 @@ class PreparationWorker:
             await self._dispatcher.dispatch(apply_job)
 
         logger.info(
-            "Queued %s version %s for the index",
-            apply_job.document_id,
-            apply_job.version_id,
+            "Queued version for the index",
+            extra=log_events.event(
+                "version_queued",
+                document_id=apply_job.document_id,
+                version_id=apply_job.version_id,
+                event_id=event.id,
+            ),
         )
 
     async def _remove(self, event: models.GuideVersionDeletedV1) -> None:
@@ -127,7 +137,15 @@ class PreparationWorker:
         async with self._versions.hold(job.document_id, job.version_id):
             await self._dispatcher.dispatch(job)
 
-        logger.info("Queued removal of %s version %s", job.document_id, job.version_id)
+        logger.info(
+            "Queued removal of version",
+            extra=log_events.event(
+                "version_removal_queued",
+                document_id=job.document_id,
+                version_id=job.version_id,
+                event_id=event.id,
+            ),
+        )
 
 
 def _log_unreadable(
@@ -135,16 +153,20 @@ def _log_unreadable(
     error: botocore_exceptions.ClientError,
 ) -> None:
     if s3.is_missing(error):
-        reason = "is missing"
+        reason = "missing"
     elif s3.is_access_denied(error):
-        reason = "may not be read"
+        reason = "access_denied"
     else:
         return
 
     logger.warning(
-        "Content of %s version %s %s: %s",
-        event.document_id,
-        event.version_id,
-        reason,
-        event.data.content_url,
+        "Content of version cannot be read",
+        extra=log_events.failure(
+            "content_unreadable",
+            document_id=event.document_id,
+            version_id=event.version_id,
+            event_id=event.id,
+            reason=reason,
+            content_url=event.data.content_url,
+        ),
     )

@@ -14,7 +14,7 @@ from typing import Annotated, Any
 import fastapi
 
 from app import config as app_config
-from app.common import tracing
+from app.common import log_events, tracing
 from app.entrypoints.http import dependencies
 from app.entrypoints.http.v1.ingestion import schemas
 from app.internal_guidance.ingestion import event_queue, models
@@ -135,10 +135,14 @@ async def _send(queue: event_queue.IndexingQueue, event: models.GuideEvent) -> N
         await queue.send(event)
     except Exception as error:
         logger.exception(
-            "Failed to queue %s for %s version %s",
-            event.type,
-            event.document_id,
-            event.version_id,
+            "Failed to queue guide event",
+            extra=log_events.failure(
+                "guide_event_queue_failed",
+                event_type=event.type,
+                event_id=event.id,
+                document_id=event.document_id,
+                version_id=event.version_id,
+            ),
         )
         raise fastapi.HTTPException(
             fastapi.status.HTTP_503_SERVICE_UNAVAILABLE,

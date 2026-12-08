@@ -3,7 +3,7 @@ from logging import getLogger
 import pymongo
 
 from app import config as app_config
-from app.common import tls
+from app.common import log_events, tls
 
 logger = getLogger(__name__)
 
@@ -32,7 +32,12 @@ async def get_mongo_client(config: app_config.AppConfig) -> pymongo.AsyncMongoCl
                 config.mongo_uri, uuidRepresentation="standard"
             )
 
-        logger.info("Testing MongoDB connection to %s", config.mongo_uri)
+        logger.info(
+            "Testing MongoDB connection",
+            extra=log_events.event(
+                "mongo_connection_test", mongo_database=config.mongo_database
+            ),
+        )
         await check_connection(client.get_database(config.mongo_database))
     return client
 

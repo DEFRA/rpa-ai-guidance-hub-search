@@ -9,8 +9,8 @@
           "()": "app.common.log_utils.EndpointFilter",
           "path": "/health"
       },
-      "access_log_redaction": {
-          "()": "app.common.log_utils.AccessLogRedactionFilter"
+      "access_query_filter": {
+          "()": "app.common.log_utils.AccessLogQueryFilter"
       }
   },
   "formatters": {
@@ -27,12 +27,12 @@
         "class": "logging.StreamHandler",
         "stream": "ext://sys.stdout",
         "formatter": "ecs",
-        "filters": ["healthcheck_filter", "cdp_filter"]
+        "filters": ["access_query_filter", "healthcheck_filter", "cdp_filter"]
     }
   },
   "loggers": {
-    "uvicorn.access": {
-      "filters": ["access_log_redaction"]
+    "aws_embedded_metrics": {
+      "level": "WARNING"
     }
   },
   "root": {

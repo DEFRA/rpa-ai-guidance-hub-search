@@ -4,6 +4,7 @@ import itertools
 import logging
 import uuid
 
+from app.common import log_events
 from app.internal_guidance.index import chunk_index
 from app.internal_guidance.records import ids
 from app.internal_guidance.search import excerpts, service
@@ -28,10 +29,17 @@ class KeywordSearch:
         )
         # Never the query text: a person may have typed anything into it.
         logger.info(
-            "Word search %s found %d sections; returned %s",
-            query_id,
-            hits.total,
-            [(hit.chunk_id, round(hit.score, 3)) for hit in hits.hits],
+            "Search (by words) completed",
+            extra=log_events.event(
+                "search",
+                search_type="words",
+                query_id=query_id,
+                total=hits.total,
+                tag=request.tag,
+                statuses=sorted(request.statuses),
+                limit=request.limit,
+                offset=request.offset,
+            ),
         )
 
         if hits.total > service.MAX_MATCHES:
@@ -85,13 +93,19 @@ class KeywordSearch:
         documents = list(by_document)
         page = documents[request.offset : request.offset + request.limit]
         logger.info(
-            "Document search %s found %d sections in %d documents and %d titles; "
-            "returned %s",
-            query_id,
-            hits.total,
-            len(by_document),
-            len(titles),
-            [(str(document_id), len(by_document[document_id])) for document_id in page],
+            "Search (by documents) completed",
+            extra=log_events.event(
+                "search",
+                search_type="documents",
+                query_id=query_id,
+                tag=request.tag,
+                section_total=hits.total,
+                document_total=len(by_document),
+                title_total=len(titles),
+                statuses=sorted(request.statuses),
+                limit=request.limit,
+                offset=request.offset,
+            ),
         )
 
         return service.DocumentResults(
@@ -126,9 +140,15 @@ class KeywordSearch:
             ),
         )
         logger.info(
-            "Title search %s returned %s",
-            query_id,
-            [(str(hit.document_id), round(hit.score, 3)) for hit in hits],
+            "Search (by titles) completed",
+            extra=log_events.event(
+                "search",
+                search_type="titles",
+                query_id=query_id,
+                total=len(hits),
+                statuses=sorted(request.statuses),
+                limit=request.limit,
+            ),
         )
         return service.TitleResults(query_id=query_id, results=tuple(hits))
 
