@@ -450,8 +450,8 @@ both forms.
 `app/common/metrics.py` sends metrics in the Embedded Metric Format (EMF) through the
 [aws embedded metrics library](https://github.com/awslabs/aws-embedded-metrics-python),
 with the same calls as the UI's `@defra/cdp-metrics`: `counter`, `millis`, `gauge` and
-`timer`. Sending a metric never raises, and nothing waits for it: one background
-thread sends each, and drops metrics while 1,000 are waiting.
+`timer`. Sending a metric never raises: the library writes it to the CloudWatch agent
+sidecar, from a worker thread so the event loop is not blocked.
 
 `create_app` turns sending on or off from `ENABLE_METRICS` (`metrics.configure`); when
 it is off, every call does nothing, so callers never check. Where metrics go is set by
