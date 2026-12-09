@@ -3,6 +3,7 @@ cannot be sent never fails the caller."""
 
 import json
 import logging
+import threading
 
 import pytest
 from aws_embedded_metrics import storage_resolution
@@ -45,6 +46,19 @@ class TestEmittingAMetric:
             "IngestionFailed", 3, unit, storage_resolution.StorageResolution.STANDARD
         )
         metrics_logger.flush_sync.assert_called_once_with()
+
+    async def test_is_sent_on_the_metrics_thread(self, metrics_logger):
+        """Not on the pool shared with S3 and SQS calls, which a stuck agent would
+        otherwise fill."""
+        sent_on = []
+        metrics_logger.flush_sync.side_effect = lambda: sent_on.append(
+            threading.current_thread().name
+        )
+
+        await metrics.counter("IngestionFailed")
+
+        [thread] = sent_on
+        assert thread.startswith("metrics")
 
     @pytest.mark.parametrize(("emit", "_unit"), _EMITTERS.values(), ids=_EMITTERS)
     async def test_has_only_the_dimensions_it_is_given(

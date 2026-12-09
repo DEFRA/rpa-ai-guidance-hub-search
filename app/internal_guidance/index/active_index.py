@@ -46,6 +46,11 @@ async def refresh(
         build_id = await index_builds.active_build()
 
         if _index is not None and build_id == _build_id:
+            logger.info(
+                "Checked for a new index build (serving %s)",
+                build_id,
+                extra=log_events.event("index_build_checked", reference=build_id),
+            )
             return build_id
 
         target = directory / (build_id or _EMPTY)
