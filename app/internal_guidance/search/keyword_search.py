@@ -3,9 +3,11 @@
 import itertools
 import logging
 import uuid
+from collections.abc import Iterable
 
+from app.common import log_events
 from app.internal_guidance.index import chunk_index
-from app.internal_guidance.records import ids
+from app.internal_guidance.records import ids, models
 from app.internal_guidance.search import excerpts, service
 
 logger = logging.getLogger(__name__)
@@ -28,10 +30,15 @@ class KeywordSearch:
         )
         # Never the query text: a person may have typed anything into it.
         logger.info(
-            "Word search %s found %d sections; returned %s",
+            "Word search %s found %d sections (tag %s, statuses %s, limit %d, "
+            "offset %d)",
             query_id,
             hits.total,
-            [(hit.chunk_id, round(hit.score, 3)) for hit in hits.hits],
+            request.tag,
+            _statuses(request.statuses),
+            request.limit,
+            request.offset,
+            extra=log_events.event("search", reference=query_id),
         )
 
         if hits.total > service.MAX_MATCHES:
@@ -85,13 +92,17 @@ class KeywordSearch:
         documents = list(by_document)
         page = documents[request.offset : request.offset + request.limit]
         logger.info(
-            "Document search %s found %d sections in %d documents and %d titles; "
-            "returned %s",
+            "Document search %s found %d sections in %d documents and %d titles "
+            "(tag %s, statuses %s, limit %d, offset %d)",
             query_id,
             hits.total,
             len(by_document),
             len(titles),
-            [(str(document_id), len(by_document[document_id])) for document_id in page],
+            request.tag,
+            _statuses(request.statuses),
+            request.limit,
+            request.offset,
+            extra=log_events.event("search", reference=query_id),
         )
 
         return service.DocumentResults(
@@ -126,9 +137,12 @@ class KeywordSearch:
             ),
         )
         logger.info(
-            "Title search %s returned %s",
+            "Title search %s found %d titles (statuses %s, limit %d)",
             query_id,
-            [(str(hit.document_id), round(hit.score, 3)) for hit in hits],
+            len(hits),
+            _statuses(request.statuses),
+            request.limit,
+            extra=log_events.event("search", reference=query_id),
         )
         return service.TitleResults(query_id=query_id, results=tuple(hits))
 
@@ -159,3 +173,7 @@ def _document_result(
 
 def _query_id() -> str:
     return uuid.uuid4().hex
+
+
+def _statuses(statuses: Iterable[models.DocumentStatus]) -> str:
+    return ",".join(sorted(statuses))

@@ -12,6 +12,7 @@ import logging
 from typing import TYPE_CHECKING
 
 from app import config as app_config
+from app.common import log_events
 from app.internal_guidance.indexing import jobs
 from app.internal_guidance.indexing.prepare import (
     chunking,
@@ -73,6 +74,7 @@ class DocumentPreparer:
             len(sections),
             len(chunks),
             self._strategy.name,
+            extra=log_events.event("version_prepared", reference=header.version_id),
         )
 
         return jobs.ApplyJob(

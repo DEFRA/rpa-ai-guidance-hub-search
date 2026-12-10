@@ -32,7 +32,7 @@ from collections.abc import Awaitable, Callable, Sequence
 from typing import TYPE_CHECKING
 
 from app import config as app_config
-from app.common import mongo
+from app.common import log_events, mongo
 from app.internal_guidance.index import builds, chunk_index, index_schema, tantivy_index
 from app.internal_guidance.indexing import jobs
 from app.internal_guidance.records import chunk_set_store, chunk_sets, ids
@@ -89,6 +89,9 @@ class DocumentApplier:
                 job.version_id,
                 job.status,
                 latest,
+                extra=log_events.event(
+                    "version_skipped", reference=job.version_id, reason="superseded"
+                ),
             )
             return False
 
@@ -116,6 +119,7 @@ class DocumentApplier:
             job.status,
             len(staged.chunks),
             job.strategy,
+            extra=log_events.event("version_applied", reference=job.version_id),
         )
         return True
 
@@ -133,6 +137,11 @@ class DocumentApplier:
                 job.document_id,
                 job.version_id,
                 latest,
+                extra=log_events.event(
+                    "version_removal_skipped",
+                    reference=job.version_id,
+                    reason="superseded",
+                ),
             )
             return False
 
@@ -141,7 +150,12 @@ class DocumentApplier:
         except Exception as error:
             raise IndexWriteError(job.document_id, job.version_id) from error
 
-        logger.info("Removed %s version %s", job.document_id, job.version_id)
+        logger.info(
+            "Removed %s version %s",
+            job.document_id,
+            job.version_id,
+            extra=log_events.event("version_removed", reference=job.version_id),
+        )
         return True
 
     async def _is_superseded(

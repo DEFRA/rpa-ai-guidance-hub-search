@@ -5,10 +5,11 @@ import logging
 import pytest
 
 from app import config as app_config
-from app.common import cloudevents, tracing
+from app.common import cloudevents, log_utils, tracing
 from app.common.sqs_consumer import errors, message
 from app.entrypoints import queue_consumers
 from app.internal_guidance.indexing import models as indexing_models
+from app.internal_guidance.indexing.apply import document_applier
 from app.internal_guidance.ingestion import models as ingestion_models
 from tests.support import events
 from tests.unit.common.sqs_consumer.support import consumers
@@ -34,31 +35,11 @@ class TestHooks:
             queue_consumers.FAILED_METRIC, 2, {"Queue": "indexing"}
         )
 
-    async def test_time_each_acknowledged_message_by_queue(self, mocker):
-        millis = mocker.patch("app.common.metrics.millis")
+    async def test_install_only_the_failure_hook(self):
         subject = queue_consumers.hooks("index_sync")
-        item = _message(events.deleted(), "m-1")
 
-        await subject.on_message_received(item)
-        await subject.on_message_processed(item)
-
-        millis.assert_called_once()
-        name, elapsed, dimensions = millis.call_args.args
-        assert name == queue_consumers.DURATION_METRIC
-        assert elapsed >= 0
-        assert dimensions == {"Queue": "index_sync"}
-
-    async def test_do_not_time_a_message_that_failed(self, mocker):
-        mocker.patch("app.common.metrics.counter")
-        millis = mocker.patch("app.common.metrics.millis")
-        subject = queue_consumers.hooks("indexing")
-        item = _message(events.deleted(), "m-1")
-
-        await subject.on_message_received(item)
-        await subject.on_processing_error(RuntimeError("failed"), [item])
-        await subject.on_message_processed(item)
-
-        millis.assert_not_called()
+        assert subject.on_message_received is None
+        assert subject.on_message_processed is None
 
     async def test_log_each_failure(self, mocker, moto_sqs, caplog):
         counter = mocker.patch("app.common.metrics.counter")
@@ -81,9 +62,109 @@ class TestHooks:
                 await consumer_sqs.wait_for(lambda: counter.called)
 
         (record,) = [r for r in caplog.records if r.name == queue_consumers.__name__]
-        assert sent["MessageId"] in record.getMessage()
+        assert record.event == {
+            "action": "queue_message_failed",
+            "outcome": "failure",
+            "reference": sent["MessageId"],
+        }
+        assert record.getMessage() == (
+            f"Failed to handle message {sent['MessageId']} from the indexing queue"
+        )
         assert record.exc_info is not None
         assert str(record.exc_info[1]) == "index publish failed"
+
+    async def test_log_each_message_a_failure_failed(self, mocker, caplog):
+        mocker.patch("app.common.metrics.counter")
+        hook = queue_consumers.hooks("index_sync").on_processing_error
+
+        with caplog.at_level(logging.ERROR, logger=queue_consumers.__name__):
+            await hook(
+                RuntimeError("batch failed"),
+                [_message(events.deleted(), "m-1"), _message(events.deleted(), "m-2")],
+            )
+
+        assert [r.event["reference"] for r in caplog.records] == ["m-1", "m-2"]
+
+
+class TestPrepareDuration:
+    async def test_time_each_published_version(self, mocker):
+        millis = mocker.patch("app.common.metrics.millis")
+        handled = []
+
+        async def handle(event):
+            handled.append(event)
+
+        event = events.published()
+
+        await queue_consumers.measured_handle(handle)(event)
+
+        assert handled == [event]
+        millis.assert_called_once()
+        name, elapsed = millis.call_args.args
+        assert name == queue_consumers.PREPARE_DURATION_METRIC
+        assert elapsed >= 0
+
+    async def test_do_not_time_a_removal(self, mocker):
+        millis = mocker.patch("app.common.metrics.millis")
+
+        async def handle(event):
+            pass
+
+        await queue_consumers.measured_handle(handle)(events.deleted())
+
+        millis.assert_not_called()
+
+    async def test_do_not_time_a_version_that_failed(self, mocker):
+        millis = mocker.patch("app.common.metrics.millis")
+
+        async def handle(_event):
+            msg = "failed"
+            raise RuntimeError(msg)
+
+        measured = queue_consumers.measured_handle(handle)
+        event = events.published()
+
+        with pytest.raises(RuntimeError):
+            await measured(event)
+
+        millis.assert_not_called()
+
+
+class TestPublishMetrics:
+    async def test_time_and_size_each_batch(self, mocker):
+        millis = mocker.patch("app.common.metrics.millis")
+        gauge = mocker.patch("app.common.metrics.gauge")
+        published = document_applier.Published(None, (None, None))
+        batch = [events.apply_job(), events.remove_job()]
+
+        async def publish_all(_jobs):
+            return published
+
+        result = await queue_consumers.measured_publish(publish_all)(batch)
+
+        assert result is published
+        millis.assert_called_once()
+        name, elapsed = millis.call_args.args
+        assert name == queue_consumers.PUBLISH_DURATION_METRIC
+        assert elapsed >= 0
+        gauge.assert_called_once_with(queue_consumers.PUBLISH_BATCH_METRIC, 2)
+
+    async def test_do_not_time_a_batch_that_failed(self, mocker):
+        millis = mocker.patch("app.common.metrics.millis")
+        gauge = mocker.patch("app.common.metrics.gauge")
+
+        async def publish_all(_jobs):
+            msg = "failed"
+            raise RuntimeError(msg)
+
+        measured = queue_consumers.measured_publish(publish_all)
+        batch = [events.remove_job()]
+
+        with pytest.raises(RuntimeError):
+            await measured(batch)
+
+        millis.assert_not_called()
+        gauge.assert_not_called()
 
 
 def _message(event, message_id="m-1"):
@@ -234,10 +315,33 @@ class TestWrittenBy:
         )
         assert writer.batches == []
 
-    async def test_logs_each_written_job_with_its_trace_id(self, caplog):
+    async def test_logs_each_written_job(self, caplog):
         written = _job_message(events.apply_job(), trace_id="t-7")
 
         with caplog.at_level("INFO"):
             await queue_consumers._written_by(RecordingWriter(), BUCKET)([written])
 
-        assert "trace id t-7" in caplog.text
+        (record,) = [r for r in caplog.records if r.name == queue_consumers.__name__]
+        job = events.apply_job()
+        assert record.event == {
+            "action": "index_job_written",
+            "outcome": "success",
+            "reference": str(job.version_id),
+        }
+        assert str(job.document_id) in record.getMessage()
+
+    async def test_logs_each_written_job_under_its_trace_id(self, caplog):
+        """A batch has no one trace id, so each line carries its own message's."""
+        first = _job_message(events.apply_job(), number=0, trace_id="t-1")
+        second = _job_message(events.apply_job(), number=1, trace_id="t-2")
+        caplog.handler.addFilter(log_utils.ExtraFieldsFilter())
+        before = tracing.ctx_trace_id.get(None)
+
+        with caplog.at_level("INFO"):
+            await queue_consumers._written_by(RecordingWriter(), BUCKET)(
+                [first, second]
+            )
+
+        written = [r for r in caplog.records if r.name == queue_consumers.__name__]
+        assert [record.trace for record in written] == [{"id": "t-1"}, {"id": "t-2"}]
+        assert tracing.ctx_trace_id.get(None) == before

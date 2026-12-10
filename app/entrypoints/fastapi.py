@@ -9,9 +9,9 @@ import fastapi
 import uvicorn
 
 from app import config as app_config
-from app.common import metrics, mongo, s3, sqs
+from app.common import log_utils, metrics, mongo, s3, sqs
 from app.entrypoints import queue_consumers
-from app.entrypoints.http import health, metrics_middleware, middleware
+from app.entrypoints.http import health, middleware
 from app.entrypoints.http.v1.ingestion import router as ingestion_router
 from app.entrypoints.http.v1.internal_guidance.ingestion import (
     router as internal_guidance_ingestion_router,
@@ -66,6 +66,9 @@ async def lifespan(_: fastapi.FastAPI) -> AsyncGenerator[None]:
             await client.close()
             logger.info("MongoDB client closed")
 
+        # After the consumers, whose handled messages' metrics may still be queued.
+        await asyncio.to_thread(metrics.drain)
+
 
 def create_app(
     ingestion_mode: app_config.IngestionMode | None = None,
@@ -88,7 +91,6 @@ def create_app(
     metrics.configure(enabled=config.enable_metrics)
 
     app = fastapi.FastAPI(lifespan=lifespan, title="RPA Guidance Hub Search API")
-    app.add_middleware(metrics_middleware.RequestDurationMiddleware, skip={"/health"})
     app.add_middleware(middleware.TraceIdMiddleware, header=config.tracing_header)
     app.include_router(health.router)
     app.include_router(search_router.router)
@@ -102,6 +104,9 @@ def create_app(
 
 
 def main() -> None:  # pragma: no cover
+    log_utils.install_excepthooks()
+    # Before config is read, so a config failure is logged in the right format.
+    log_utils.configure_logging()
     config = app_config.get_config()
 
     if config.http_proxy:

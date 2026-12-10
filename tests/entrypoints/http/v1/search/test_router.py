@@ -266,7 +266,7 @@ class TestTheRequestLogs:
             if r.name.startswith("app.internal_guidance.search")
         ]
         assert search_records
-        assert all("[redacted]" in record.url["full"] for record in search_records)
+        assert all(record.url == {"path": "/v1/search"} for record in search_records)
         # The test client's own httpx log line is the caller's, not the service's.
         service_records = [r for r in caplog.records if not r.name.startswith("httpx")]
         assert not any(
@@ -282,7 +282,7 @@ class TestTheUnversionedPath:
 
 class TestTheServiceDependency:
     def test_searches_the_loaded_index(self, index):
-        assert router.get_search_service(index)._index is index
+        assert router.get_search_service(index)._search._index is index
 
 
 class TestDocumentMatches:

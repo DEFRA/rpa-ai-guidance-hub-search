@@ -17,17 +17,20 @@ takes, so a slow message is never handed to another consumer meanwhile. On
 shutdown each waits up to `SQS_SHUTDOWN_TIMEOUT_SECONDS` for handlers in
 flight; uvicorn's graceful shutdown is given longer (`entrypoints.fastapi`).
 
-Each queue's messages are timed from receipt until acknowledged (`MessageDuration`)
-and its failures counted (`MessageFailed`), both by queue.
+Each published version's preparation is timed (`PrepareDuration`), each publish
+of a batch timed and sized (`IndexPublishDuration`, `IndexPublishBatchSize`), and
+each queue's failed messages counted (`MessageFailed`, by `Queue`). The handlers
+never know: this module wraps them.
 """
 
+import contextlib
 import logging
 import time
-from collections.abc import Awaitable, Callable, Sequence
+from collections.abc import Awaitable, Callable, Iterator, Sequence
 from typing import TYPE_CHECKING, Any, Protocol
 
 from app import config as app_config
-from app.common import cloudevents, metrics, tracing
+from app.common import cloudevents, log_events, metrics, tracing
 from app.common.sqs_consumer import config as consumer_config
 from app.common.sqs_consumer import consumer, errors, message
 from app.common.sqs_consumer import hooks as consumer_hooks
@@ -47,7 +50,9 @@ if TYPE_CHECKING:
 logger = logging.getLogger(__name__)
 
 FAILED_METRIC = "MessageFailed"
-DURATION_METRIC = "MessageDuration"
+PREPARE_DURATION_METRIC = "PrepareDuration"
+PUBLISH_DURATION_METRIC = "IndexPublishDuration"
+PUBLISH_BATCH_METRIC = "IndexPublishBatchSize"
 
 INDEXING_QUEUE = "indexing"
 """The indexing queue's `Queue` metric dimension."""
@@ -92,7 +97,7 @@ def indexing_queue(
 
     return consumer.Consumer(
         config.search_indexing_sqs_queue_url,
-        _traced(worker.handle),
+        _traced(measured_handle(worker.handle)),
         deserializer=ingestion_models.loads,
         receive=receive or consumer_config.Receive(max_messages=PREPARE_CONCURRENCY),
         heartbeat=HEARTBEAT,
@@ -117,7 +122,9 @@ def index_sync_queue(
     """
     bucket = config.search_store_s3_bucket
     writer = index_writer.IndexWriter(
-        publish_all=document_applier.publisher(config, s3_client, index_builds),
+        publish_all=measured_publish(
+            document_applier.publisher(config, s3_client, index_builds)
+        ),
         sections=section_store.S3SectionStore(s3_client, bucket),
         chunk_sets=chunk_set_store.S3ChunkSetStore(s3_client, bucket),
     )
@@ -163,7 +170,8 @@ def _written_by(
 
             for (item, job), outcome in zip(readable, outcomes, strict=True):
                 if outcome is None:
-                    _log_written(item.payload, job)
+                    with _trace(item):
+                        _log_written(item.payload, job)
                 else:
                     failed[item] = outcome
 
@@ -195,11 +203,12 @@ def _to_jobs(
 
 def _log_written(event: indexing_models.IndexSyncEvent, job: jobs.WriteJob) -> None:
     logger.info(
-        "Wrote %s for %s version %s (trace id %s)",
+        "Wrote %s for %s version %s (event %s)",
         type(job).__name__,
         job.document_id,
         job.version_id,
-        event.cdprequestid,
+        event.id,
+        extra=log_events.event("index_job_written", reference=job.version_id),
     )
 
 
@@ -209,56 +218,97 @@ def _traced[Event: cloudevents.CloudEvent](
     """A message handler that runs `handle` under the event's trace id."""
 
     async def handle_message(item: message.Message[Event]) -> None:
-        event = item.payload
-        token = tracing.ctx_trace_id.set(event.cdprequestid or item.message_id)
-
-        try:
-            await handle(event)
-        finally:
-            tracing.ctx_trace_id.reset(token)
+        with _trace(item):
+            await handle(item.payload)
 
     return handle_message
 
 
-def hooks(queue: str) -> consumer_hooks.Hooks:
-    """Times each acknowledged message and counts each failed one, by `queue`.
+@contextlib.contextmanager
+def _trace[Event: cloudevents.CloudEvent](
+    item: message.Message[Event],
+) -> Iterator[None]:
+    """Sets the trace id to the event's, or the message's id without one."""
+    token = tracing.ctx_trace_id.set(item.payload.cdprequestid or item.message_id)
 
-    A message is timed from receipt until it is acknowledged. The consumer logs a
-    failure itself only when no hook is installed, so the failure hook logs it.
+    try:
+        yield
+    finally:
+        tracing.ctx_trace_id.reset(token)
+
+
+def measured_handle(
+    handle: Callable[[ingestion_models.IndexingEvent], Awaitable[None]],
+) -> Callable[[ingestion_models.IndexingEvent], Awaitable[None]]:
+    """`handle`, timing each published version it prepares.
+
+    A removal prepares nothing, and an ignored event asks for nothing, so neither
+    is timed; an event that fails is not timed either, as `hooks` counts it.
     """
-    started: dict[str, float] = {}
+
+    async def handle_measured(event: ingestion_models.IndexingEvent) -> None:
+        started = time.perf_counter()
+
+        await handle(event)
+
+        if isinstance(event, ingestion_models.GuideVersionPublishedV1):
+            elapsed = (time.perf_counter() - started) * 1000
+
+            metrics.millis(PREPARE_DURATION_METRIC, elapsed)
+
+    return handle_measured
+
+
+def measured_publish(
+    publish_all: document_applier.PublishAll,
+) -> document_applier.PublishAll:
+    """`publish_all`, timing and sizing each batch it publishes.
+
+    A batch that raises fails every message in it, which `hooks` counts.
+    """
+
+    async def publish_measured(
+        batch: Sequence[jobs.WriteJob],
+    ) -> document_applier.Published:
+        started = time.perf_counter()
+
+        published = await publish_all(batch)
+
+        elapsed = (time.perf_counter() - started) * 1000
+
+        metrics.millis(PUBLISH_DURATION_METRIC, elapsed)
+        metrics.gauge(PUBLISH_BATCH_METRIC, len(batch))
+
+        return published
+
+    return publish_measured
+
+
+def hooks(queue: str) -> consumer_hooks.Hooks:
+    """Counts each failed message by `queue`.
+
+    The consumer logs a failure itself only when no hook is installed, so the
+    failure hook logs it: once per message, though one error may fail a whole batch.
+    """
     dimensions = {"Queue": queue}
-
-    async def note_receipt(item: message.Message[Any]) -> None:
-        started[item.message_id] = time.perf_counter()
-
-    async def time_message(item: message.Message[Any]) -> None:
-        began = started.pop(item.message_id, None)
-
-        if began is not None:
-            elapsed = (time.perf_counter() - began) * 1000
-
-            await metrics.millis(DURATION_METRIC, elapsed, dimensions)
 
     async def count_failure(
         error: Exception, failed: Sequence[message.Message[Any]]
     ) -> None:
-        logger.error(
-            "sqs handler failed for %s",
-            ", ".join(item.message_id for item in failed),
-            exc_info=error,
-        )
-
         for item in failed:
-            started.pop(item.message_id, None)
+            logger.error(
+                "Failed to handle message %s from the %s queue",
+                item.message_id,
+                queue,
+                exc_info=error,
+                extra=log_events.failure(
+                    "queue_message_failed", reference=item.message_id
+                ),
+            )
 
-        await metrics.counter(FAILED_METRIC, len(failed), dimensions)
+        metrics.counter(FAILED_METRIC, len(failed), dimensions)
 
-    return consumer_hooks.Hooks(
-        on_message_received=note_receipt,
-        on_message_processed=time_message,
-        on_processing_error=count_failure,
-    )
+    return consumer_hooks.Hooks(on_processing_error=count_failure)
 
 
 def _preparer_for(

@@ -18,7 +18,7 @@ from typing import Annotated
 
 import fastapi
 
-from app.entrypoints.http import dependencies
+from app.entrypoints.http import dependencies, search_metrics
 from app.entrypoints.http.v1.search import schemas
 from app.internal_guidance.index import chunk_index
 from app.internal_guidance.records import ids, models, section_store
@@ -38,7 +38,7 @@ class Grouping(enum.StrEnum):
 def get_search_service(
     index: dependencies.ChunkIndex,
 ) -> service.SearchService:
-    return keyword_search.KeywordSearch(index)
+    return search_metrics.MeasuredSearch(keyword_search.KeywordSearch(index))
 
 
 @router.get(
@@ -108,10 +108,12 @@ def get_match_finder(
     index: dependencies.ChunkIndex,
     config: dependencies.Config,
     client: dependencies.S3,
-) -> document_matches.DocumentMatchFinder:
-    return document_matches.DocumentMatchFinder(
-        index,
-        section_store.S3SectionStore(client, config.search_store_s3_bucket),
+) -> document_matches.MatchFinder:
+    return search_metrics.MeasuredMatchFinder(
+        document_matches.DocumentMatchFinder(
+            index,
+            section_store.S3SectionStore(client, config.search_store_s3_bucket),
+        )
     )
 
 
@@ -120,9 +122,7 @@ def get_match_finder(
     summary="Where words are in one document",
 )
 async def matches(
-    finder: Annotated[
-        document_matches.DocumentMatchFinder, fastapi.Depends(get_match_finder)
-    ],
+    finder: Annotated[document_matches.MatchFinder, fastapi.Depends(get_match_finder)],
     document_id: Annotated[uuid.UUID, fastapi.Path(alias="documentId")],
     q: Annotated[
         str,
@@ -205,7 +205,7 @@ async def answer_search(
 
 
 async def find_matches(
-    finder: document_matches.DocumentMatchFinder,
+    finder: document_matches.MatchFinder,
     document_id: uuid.UUID,
     q: str,
 ) -> schemas.DocumentMatchesResponse:

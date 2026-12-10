@@ -86,6 +86,21 @@ class TestRefresh:
         assert active_index.get_chunk_index() is served
         download.assert_not_called()
 
+    async def test_logs_each_check_that_finds_no_new_build(self, tmp_path, caplog):
+        index_builds, build_id = await _published(tmp_path)
+        await active_index.load(tmp_path / "serve", index_builds)
+        caplog.set_level(logging.INFO, logger=active_index.__name__)
+
+        await active_index.refresh(tmp_path / "serve", index_builds)
+
+        [checked] = [
+            record
+            for record in caplog.records
+            if getattr(record, "event", {}).get("action") == "index_build_checked"
+        ]
+        assert checked.levelno == logging.INFO
+        assert checked.event["reference"] == build_id
+
     async def test_serves_a_newly_active_build(self, tmp_path):
         index_builds, first = await _published(tmp_path)
         await active_index.load(tmp_path / "serve", index_builds)

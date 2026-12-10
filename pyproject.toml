@@ -124,3 +124,5 @@ exclude-newer = "1 week"
 exclude-newer-package = { certifi = false, boto3 = false, botocore = false }
 default-groups = ["dev"]
 
+[tool.ty.environment]
+python = ".venv"

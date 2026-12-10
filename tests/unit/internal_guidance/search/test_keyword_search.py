@@ -109,8 +109,13 @@ class TestSearchingWords:
 
         await search.search_words(_words("holding"))
 
-        assert "holding" not in caplog.text
-        assert "found 1 sections" in caplog.text
+        (record,) = caplog.records
+        assert "holding" not in str(vars(record))
+        assert "holding" not in record.getMessage()
+        assert record.event["action"] == "search"
+        assert record.getMessage().startswith(
+            f"Word search {record.event['reference']} found 1 sections"
+        )
 
 
 OTHER_ID = fixtures.DOCUMENT_ID.__class__("0199b8a2-0000-7000-8000-0000000000bb")
@@ -204,8 +209,14 @@ class TestSearchingDocuments:
 
         await search.search_documents(_documents("livestock"))
 
-        assert "livestock" not in caplog.text.casefold()
-        assert "found 4 sections in 2 documents and 0 titles" in caplog.text
+        (record,) = caplog.records
+        assert "livestock" not in str(vars(record)).casefold()
+        assert "livestock" not in record.getMessage().casefold()
+        assert record.event["action"] == "search"
+        assert record.getMessage().startswith(
+            f"Document search {record.event['reference']} found 4 sections in "
+            "2 documents and 0 titles"
+        )
 
     async def test_keeps_a_covered_title_in_the_pages_too(self, search, index):
         header, chunks = PUBLISHED

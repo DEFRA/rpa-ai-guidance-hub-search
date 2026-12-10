@@ -450,33 +450,58 @@ both forms.
 `app/common/metrics.py` sends metrics in the Embedded Metric Format (EMF) through the
 [aws embedded metrics library](https://github.com/awslabs/aws-embedded-metrics-python),
 with the same calls as the UI's `@defra/cdp-metrics`: `counter`, `millis`, `gauge` and
-`timer`. Sending a metric never raises.
+`timer`. A call never raises or waits: it queues its metric and returns, as the UI does,
+and a thread of the helper's own sends each to the CloudWatch agent sidecar. If the
+agent stops reading, up to 1,000 metrics wait, and any more are dropped, with a warning
+at most once a minute.
+Once the queue consumers have stopped, the lifespan gives queued metrics up to 2 seconds
+to be sent (`metrics.drain`); any left after that are lost, with a warning, so a stuck
+agent cannot hold up shutdown.
 
 `create_app` turns sending on or off from `ENABLE_METRICS` (`metrics.configure`); when
 it is off, every call does nothing, so callers never check. Where metrics go is set by
 the library's `AWS_EMF_*` variables, which CDP sets; `AWS_EMF_ENVIRONMENT=local` writes
 them to stdout.
 
-Nothing in a route or handler knows about metrics. Requests are timed by a middleware
-(`entrypoints/http/metrics_middleware`), and each queue's messages by the consumer's hooks
-(`queue_consumers.hooks`). To time or count something else, call `metrics.millis` or
-`metrics.counter` where it happens.
+Each metric is named for what it measures, as CDP's metrics guide expects: a dashboard
+picks a metric by name, and its dimensions are optional detail. Nothing in a route or
+handler knows about metrics: the routes' dependencies hand them a timed search service
+and match finder (`entrypoints/http/search_metrics`), and the queue consumers wrap their
+handlers (`queue_consumers.measured_handle`, `measured_publish`, `hooks`). To time or
+count something else, add a metric named for it.
 
 | Metric | Unit | Dimensions | When |
 |---|---|---|---|
-| `RequestDuration` | Milliseconds | `Route`, `Method` | Time to answer each request, sent once the response is complete; `/health` and requests no route matched are not sent |
-| `MessageDuration` | Milliseconds | `Queue` | Time from a message's receipt until it is acknowledged |
+| `SearchDuration` | Milliseconds | `Kind`; and none | Time to answer each search, sent by kind and across kinds (percentiles of separate series can't be combined); a search with too many matches, or of a document with nothing indexed, is not timed |
+| `PrepareDuration` | Milliseconds | none | Time to prepare a published version, until its job is on the index sync queue; a removal is not timed |
+| `IndexPublishDuration` | Milliseconds | none | Time for the index writer to publish each batch |
+| `IndexPublishBatchSize` | None | none | Jobs in each batch |
 | `MessageFailed` | Count | `Queue` | Messages whose handling failed |
 
 | Dimension | Values | Meaning |
 |---|---|---|
-| `Route` | each route's path template, e.g. `/v1/search` | The route that answered |
-| `Method` | `GET`, `PUT`, `DELETE` | The HTTP method |
+| `Kind` | `words`, `documents`, `titles`, `matches` | Which search was made |
 | `Queue` | `indexing`, `index_sync` | The queue a message came from |
 
 Keep each dimension's values few: never a term, user, document or version id. Usage
 (how many searches, and how many find nothing) is the UI's to count, and a duration's
 sample count gives the rate.
+
+## Logs
+
+In CDP, logs are written as ECS JSON (`logging.json`), and CDP's log pipeline keeps only
+an allowlisted set of fields: any other field on a line is dropped before OpenSearch.
+So a log call puts what an investigator needs in its message, as `%s` arguments, and
+names what happened with `extra=log_events.event(...)` (or `log_events.failure`). That
+gives `event.action` (e.g. `version_applied`) and `event.outcome`, plus `event.reference`
+(the id the line is about) and `event.reason` when given. All four are kept, so lines
+can be grouped and counted by `event.action` whatever their message.
+`tests/unit/common/test_log_events.py` checks these fields against CDP's allowlist, and
+that every log call in `app/` takes its `extra` from `log_events`. Never log what a person
+typed.
+
+`@defra/cdp-log-pipeline` shows what CDP would keep of a line; the dev orchestrator's
+`logs` profile runs it over every container.
 
 ## Pipelines
 
