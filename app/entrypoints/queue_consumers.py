@@ -23,9 +23,10 @@ each queue's failed messages counted (`MessageFailed`, by `Queue`). The handlers
 never know: this module wraps them.
 """
 
+import contextlib
 import logging
 import time
-from collections.abc import Awaitable, Callable, Sequence
+from collections.abc import Awaitable, Callable, Iterator, Sequence
 from typing import TYPE_CHECKING, Any, Protocol
 
 from app import config as app_config
@@ -169,7 +170,8 @@ def _written_by(
 
             for (item, job), outcome in zip(readable, outcomes, strict=True):
                 if outcome is None:
-                    _log_written(item.payload, job)
+                    with _trace(item):
+                        _log_written(item.payload, job)
                 else:
                     failed[item] = outcome
 
@@ -218,15 +220,21 @@ def _traced[Event: cloudevents.CloudEvent](
     """A message handler that runs `handle` under the event's trace id."""
 
     async def handle_message(item: message.Message[Event]) -> None:
-        event = item.payload
-        token = tracing.ctx_trace_id.set(event.cdprequestid or item.message_id)
-
-        try:
-            await handle(event)
-        finally:
-            tracing.ctx_trace_id.reset(token)
+        with _trace(item):
+            await handle(item.payload)
 
     return handle_message
+
+
+@contextlib.contextmanager
+def _trace(item: message.Message[cloudevents.CloudEvent]) -> Iterator[None]:
+    """Sets the trace id to the event's, or the message's id without one."""
+    token = tracing.ctx_trace_id.set(item.payload.cdprequestid or item.message_id)
+
+    try:
+        yield
+    finally:
+        tracing.ctx_trace_id.reset(token)
 
 
 def measured_handle(
@@ -246,7 +254,7 @@ def measured_handle(
         if isinstance(event, ingestion_models.GuideVersionPublishedV1):
             elapsed = (time.perf_counter() - started) * 1000
 
-            await metrics.millis(PREPARE_DURATION_METRIC, elapsed)
+            metrics.millis(PREPARE_DURATION_METRIC, elapsed)
 
     return handle_measured
 
@@ -268,8 +276,8 @@ def measured_publish(
 
         elapsed = (time.perf_counter() - started) * 1000
 
-        await metrics.millis(PUBLISH_DURATION_METRIC, elapsed)
-        await metrics.gauge(PUBLISH_BATCH_METRIC, len(batch))
+        metrics.millis(PUBLISH_DURATION_METRIC, elapsed)
+        metrics.gauge(PUBLISH_BATCH_METRIC, len(batch))
 
         return published
 
@@ -298,7 +306,7 @@ def hooks(queue: str) -> consumer_hooks.Hooks:
                 ),
             )
 
-        await metrics.counter(FAILED_METRIC, len(failed), dimensions)
+        metrics.counter(FAILED_METRIC, len(failed), dimensions)
 
     return consumer_hooks.Hooks(on_processing_error=count_failure)
 

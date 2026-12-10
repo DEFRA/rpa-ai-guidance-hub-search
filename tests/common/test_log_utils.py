@@ -6,7 +6,7 @@ import threading
 
 import pytest
 
-from app.common import log_utils
+from app.common import log_events, log_utils
 
 ROOT = pathlib.Path(__file__).parent.parent.parent
 
@@ -345,3 +345,37 @@ def test_log_configs_keep_the_metrics_library_to_warnings(name):
     config = json.loads((ROOT / name).read_text())
 
     assert config["loggers"]["aws_embedded_metrics"]["level"] == "WARNING"
+
+
+def _dev_record(**extra: object) -> logging.LogRecord:
+    record = logging.LogRecord(
+        "app.search", logging.WARNING, __file__, 1, "Could not read content", (), None
+    )
+    record.__dict__.update(extra)
+    return record
+
+
+def test_dev_formatter_writes_each_extra_field_after_the_message():
+    formatter = log_utils.DevFormatter("%(levelname)s - %(name)s - %(message)s")
+    record = _dev_record(
+        **log_events.failure("content_unreadable", document_id="d-1", reason="empty")
+    )
+
+    assert formatter.format(record) == (
+        "WARNING - app.search - Could not read content | "
+        'event={"type": "content_unreadable", "outcome": "failure"} '
+        'document_id="d-1" reason="empty"'
+    )
+
+
+def test_dev_formatter_writes_a_line_without_extra_fields_as_it_is():
+    formatter = log_utils.DevFormatter("%(levelname)s - %(message)s")
+
+    assert formatter.format(_dev_record()) == "WARNING - Could not read content"
+
+
+def test_dev_log_config_uses_the_dev_formatter():
+    """Or the `extra=` fields that carry each log line's context are lost."""
+    config = json.loads((ROOT / "logging-dev.json").read_text())
+
+    assert config["formatters"]["dev"]["()"] == "app.common.log_utils.DevFormatter"

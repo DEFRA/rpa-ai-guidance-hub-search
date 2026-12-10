@@ -65,6 +65,37 @@ class AccessLogQueryFilter(logging.Filter):
         return stripped
 
 
+# What every `LogRecord` has, so anything else on a record came from `extra=`.
+_STANDARD_RECORD_FIELDS = frozenset(
+    logging.LogRecord("", 0, "", 0, "", (), None).__dict__
+) | {"message", "asctime", "color_message"}
+
+
+class DevFormatter(logging.Formatter):
+    """A readable line for local development, with each `extra=` field after it.
+
+    Log calls keep their context in `extra=` (see `log_events`), which the ECS
+    formatter writes as fields; a plain format string would drop it.
+    """
+
+    def format(self, record: logging.LogRecord) -> str:
+        line = super().format(record)
+        extras = {
+            name: value
+            for name, value in record.__dict__.items()
+            if name not in _STANDARD_RECORD_FIELDS
+        }
+
+        if not extras:
+            return line
+
+        fields = " ".join(
+            f"{name}={json.dumps(value, default=str)}" for name, value in extras.items()
+        )
+
+        return f"{line} | {fields}"
+
+
 _logger = logging.getLogger(__name__)
 
 # ECS categorisation: `kind`, `category`, `type` and `outcome` take only ECS's

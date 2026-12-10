@@ -66,6 +66,9 @@ async def lifespan(_: fastapi.FastAPI) -> AsyncGenerator[None]:
             await client.close()
             logger.info("MongoDB client closed")
 
+        # After the consumers, whose handled messages' metrics may still be queued.
+        await asyncio.to_thread(metrics.drain)
+
 
 def create_app(
     ingestion_mode: app_config.IngestionMode | None = None,

@@ -37,7 +37,7 @@ class MeasuredSearch:
 
         results = await self._search.search_words(request)
 
-        await _send(Kind.WORDS, started)
+        _send(Kind.WORDS, started)
 
         return results
 
@@ -48,7 +48,7 @@ class MeasuredSearch:
 
         results = await self._search.search_documents(request)
 
-        await _send(Kind.DOCUMENTS, started)
+        _send(Kind.DOCUMENTS, started)
 
         return results
 
@@ -57,7 +57,7 @@ class MeasuredSearch:
 
         results = await self._search.search_titles(request)
 
-        await _send(Kind.TITLES, started)
+        _send(Kind.TITLES, started)
 
         return results
 
@@ -79,13 +79,13 @@ class MeasuredMatchFinder:
         found = await self._finder.matches_in(document_id, text, statuses)
 
         if found is not None:
-            await _send(Kind.MATCHES, started)
+            _send(Kind.MATCHES, started)
 
         return found
 
 
-async def _send(kind: Kind, started: float) -> None:
+def _send(kind: Kind, started: float) -> None:
     elapsed = (time.perf_counter() - started) * 1000
 
-    await metrics.millis(DURATION_METRIC, elapsed, {"Kind": kind})
-    await metrics.millis(DURATION_METRIC, elapsed)
+    metrics.millis(DURATION_METRIC, elapsed, {"Kind": kind})
+    metrics.millis(DURATION_METRIC, elapsed)

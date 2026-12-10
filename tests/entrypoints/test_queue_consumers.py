@@ -5,7 +5,7 @@ import logging
 import pytest
 
 from app import config as app_config
-from app.common import cloudevents, tracing
+from app.common import cloudevents, log_utils, tracing
 from app.common.sqs_consumer import errors, message
 from app.entrypoints import queue_consumers
 from app.internal_guidance.indexing import models as indexing_models
@@ -313,3 +313,18 @@ class TestWrittenBy:
         (record,) = [r for r in caplog.records if r.name == queue_consumers.__name__]
         assert record.event == {"type": "index_job_written", "outcome": "success"}
         assert record.document_id == str(events.apply_job().document_id)
+
+    async def test_logs_each_written_job_under_its_trace_id(self, caplog):
+        """A batch has no one trace id, so each line carries its own message's."""
+        first = _job_message(events.apply_job(), number=0, trace_id="t-1")
+        second = _job_message(events.apply_job(), number=1, trace_id="t-2")
+        caplog.handler.addFilter(log_utils.ExtraFieldsFilter())
+
+        with caplog.at_level("INFO"):
+            await queue_consumers._written_by(RecordingWriter(), BUCKET)(
+                [first, second]
+            )
+
+        written = [r for r in caplog.records if r.name == queue_consumers.__name__]
+        assert [record.trace for record in written] == [{"id": "t-1"}, {"id": "t-2"}]
+        assert tracing.ctx_trace_id.get(None) is None
