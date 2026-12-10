@@ -208,6 +208,19 @@ class TestLogConfigs:
         )
 
     @pytest.mark.parametrize("name", ["logging.json", "logging-dev.json"])
+    def test_add_the_trace_id(self, name):
+        """Log calls leave the trace id to this filter, so without it a line has none."""
+        config = json.loads((ROOT / name).read_text())
+
+        handler_filters = config["handlers"]["console"]["filters"]
+
+        assert any(
+            config["filters"][filter_name]["()"]
+            == "app.common.log_utils.ExtraFieldsFilter"
+            for filter_name in handler_filters
+        )
+
+    @pytest.mark.parametrize("name", ["logging.json", "logging-dev.json"])
     def test_keep_the_metrics_library_to_warnings(self, name):
         """It logs two INFO lines for every metric it sends."""
         config = json.loads((ROOT / name).read_text())
