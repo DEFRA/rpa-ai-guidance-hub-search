@@ -121,8 +121,11 @@ class TestPrepareDuration:
             msg = "failed"
             raise RuntimeError(msg)
 
+        measured = queue_consumers.measured_handle(handle)
+        event = events.published()
+
         with pytest.raises(RuntimeError):
-            await queue_consumers.measured_handle(handle)(events.published())
+            await measured(event)
 
         millis.assert_not_called()
 
@@ -154,8 +157,11 @@ class TestPublishMetrics:
             msg = "failed"
             raise RuntimeError(msg)
 
+        measured = queue_consumers.measured_publish(publish_all)
+        batch = [events.remove_job()]
+
         with pytest.raises(RuntimeError):
-            await queue_consumers.measured_publish(publish_all)([events.remove_job()])
+            await measured(batch)
 
         millis.assert_not_called()
         gauge.assert_not_called()
