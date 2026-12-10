@@ -1,75 +1,63 @@
-"""Structured data for log calls, passed as `extra=`.
+"""The ECS `event` of a log call, passed as `extra=`.
 
-A log message is a short, fixed sentence, so it can be grouped and counted in
-OpenSearch; what an investigator needs to follow one occurrence goes in fields:
+CDP's log pipeline keeps only an allowlisted set of fields and drops the rest, so a
+field of our own never reaches OpenSearch. What an investigator needs goes in the
+message, as `%s` arguments, and the event names what happened, so the lines can be
+grouped and counted by `event.action` whatever their message:
 
-    logger.info("Applied version", extra=log_events.event("version_applied", ...))
+    logger.info(
+        "Applied %s version %s",
+        document_id,
+        version_id,
+        extra=log_events.event("version_applied", reference=version_id),
+    )
 
-`event.type` and `event.outcome` are ECS fields; the rest are top level, as the
-ECS formatter writes `extra`. Values are made JSON-plain here (ids as strings),
-as the formatter would otherwise write a `UUID` as its `repr`.
+Only these allowlisted `event` fields are written: `action` (our name for what
+happened: ECS allows only its own values in `event.type`, as `log_utils` says),
+`outcome`, `reference` (the id the event is about) and `reason` (why it failed or
+was skipped). Values are made strings here, as the formatter would otherwise write
+a `UUID` as its `repr`.
 """
 
 import enum
-import logging
-import uuid
-from collections.abc import Mapping, Sequence
 
-_RESERVED = frozenset(logging.LogRecord("", 0, "", 0, "", (), None).__dict__) | {
-    "message",
-    "asctime",
-    "event",
-}
+SUCCESS = "success"
+FAILURE = "failure"
 
 
 def event(
-    event_type: str,
+    action: str,
     /,
     *,
-    outcome: str = "success",
+    outcome: str = SUCCESS,
     reference: object = None,
-    **fields: object,
+    reason: object = None,
 ) -> dict[str, object]:
-    """`extra=` for a log call: `event.type`, `event.outcome` and `fields`.
+    """`extra=` for a log call: `event.action` and `event.outcome`, and `reference`
+    and `reason` when given.
 
-    Never put what a person typed in `fields`.
+    Never put what a person typed in `reference` or `reason`.
     """
-    clashes = _RESERVED & fields.keys()
-
-    if clashes:
-        msg = f"reserved log field names: {sorted(clashes)}"
-        raise ValueError(msg)
-
-    ecs_event: dict[str, object] = {"type": event_type, "outcome": outcome}
+    ecs_event: dict[str, object] = {"action": action, "outcome": outcome}
 
     if reference is not None:
-        # CDP's log pipeline keeps only allowlisted ECS keys; this is one.
         ecs_event["reference"] = _plain(reference)
 
-    return {
-        "event": ecs_event,
-        **{name: _plain(value) for name, value in fields.items()},
-    }
+    if reason is not None:
+        ecs_event["reason"] = _plain(reason)
+
+    return {"event": ecs_event}
 
 
 def failure(
-    event_type: str, /, reference: object = None, **fields: object
+    action: str, /, *, reference: object = None, reason: object = None
 ) -> dict[str, object]:
     """`event` with `outcome` of `failure`; log it with `exception` or `exc_info`."""
-    return event(event_type, outcome="failure", reference=reference, **fields)
+    return event(action, outcome=FAILURE, reference=reference, reason=reason)
 
 
-def _plain(value: object) -> object:
-    match value:
-        case uuid.UUID():
-            return str(value)
-        case enum.Enum():
-            return _plain(value.value)
-        case str() | int() | float() | bool() | None:
-            return value
-        case Mapping():
-            return {str(key): _plain(item) for key, item in value.items()}
-        case Sequence() | set() | frozenset():
-            return [_plain(item) for item in value]
-        case _:
-            return str(value)
+def _plain(value: object) -> str:
+    if isinstance(value, enum.Enum):
+        return _plain(value.value)
+
+    return str(value)

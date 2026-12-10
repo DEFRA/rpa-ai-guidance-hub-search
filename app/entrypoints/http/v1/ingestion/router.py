@@ -135,13 +135,13 @@ async def _send(queue: event_queue.IndexingQueue, event: models.GuideEvent) -> N
         await queue.send(event)
     except Exception as error:
         logger.exception(
-            "Failed to queue guide event",
+            "Failed to queue %s event %s for %s version %s",
+            event.type,
+            event.id,
+            event.document_id,
+            event.version_id,
             extra=log_events.failure(
-                "guide_event_queue_failed",
-                event_type=event.type,
-                event_id=event.id,
-                document_id=event.document_id,
-                version_id=event.version_id,
+                "guide_event_queue_failed", reference=event.version_id
             ),
         )
         raise fastapi.HTTPException(

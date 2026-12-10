@@ -66,17 +66,15 @@ class DocumentPreparer:
 
         header = document.header
         logger.info(
-            "Prepared version",
-            extra=log_events.event(
-                "version_prepared",
-                source_type=job.source_type,
-                document_id=header.document_id,
-                version_id=header.version_id,
-                status=header.status,
-                sections=len(sections),
-                chunks=len(chunks),
-                strategy=self._strategy.name,
-            ),
+            "Prepared %s %s version %s (%s): %d sections as %d %s chunks",
+            job.source_type,
+            header.document_id,
+            header.version_id,
+            header.status,
+            len(sections),
+            len(chunks),
+            self._strategy.name,
+            extra=log_events.event("version_prepared", reference=header.version_id),
         )
 
         return jobs.ApplyJob(

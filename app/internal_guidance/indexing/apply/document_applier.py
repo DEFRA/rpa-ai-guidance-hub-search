@@ -84,13 +84,13 @@ class DocumentApplier:
 
         if latest is not None and await self._is_superseded(job, latest):
             logger.info(
-                "Skipped superseded version",
+                "Skipped %s version %s (%s): version %s has been seen since",
+                job.document_id,
+                job.version_id,
+                job.status,
+                latest,
                 extra=log_events.event(
-                    "version_skipped",
-                    document_id=job.document_id,
-                    version_id=job.version_id,
-                    status=job.status,
-                    latest_version_id=latest,
+                    "version_skipped", reference=job.version_id, reason="superseded"
                 ),
             )
             return False
@@ -113,15 +113,13 @@ class DocumentApplier:
             raise IndexWriteError(job.document_id, job.version_id) from error
 
         logger.info(
-            "Applied version",
-            extra=log_events.event(
-                "version_applied",
-                document_id=job.document_id,
-                version_id=job.version_id,
-                status=job.status,
-                chunks=len(staged.chunks),
-                strategy=job.strategy,
-            ),
+            "Applied %s version %s (%s): %d %s chunks",
+            job.document_id,
+            job.version_id,
+            job.status,
+            len(staged.chunks),
+            job.strategy,
+            extra=log_events.event("version_applied", reference=job.version_id),
         )
         return True
 
@@ -135,12 +133,14 @@ class DocumentApplier:
 
         if latest is not None and await self._is_superseded(job, latest):
             logger.info(
-                "Skipped removal of superseded version",
+                "Nothing to remove for %s version %s: %s was seen",
+                job.document_id,
+                job.version_id,
+                latest,
                 extra=log_events.event(
                     "version_removal_skipped",
-                    document_id=job.document_id,
-                    version_id=job.version_id,
-                    latest_version_id=latest,
+                    reference=job.version_id,
+                    reason="superseded",
                 ),
             )
             return False
@@ -151,12 +151,10 @@ class DocumentApplier:
             raise IndexWriteError(job.document_id, job.version_id) from error
 
         logger.info(
-            "Removed version",
-            extra=log_events.event(
-                "version_removed",
-                document_id=job.document_id,
-                version_id=job.version_id,
-            ),
+            "Removed %s version %s",
+            job.document_id,
+            job.version_id,
+            extra=log_events.event("version_removed", reference=job.version_id),
         )
         return True
 

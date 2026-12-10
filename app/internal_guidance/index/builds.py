@@ -110,7 +110,7 @@ class IndexBuildService:
 
         logger.info(
             "Downloaded index build %s",
-            build_id,
+            build_id or "(none)",
             extra=log_events.event("index_build_downloaded", reference=build_id),
         )
 
@@ -138,11 +138,10 @@ class IndexBuildService:
             raise LostSwapError(msg)
 
         logger.info(
-            "Published index build %s",
+            "Published index build %s (from %s)",
             build_id,
-            extra=log_events.event(
-                "index_build_published", reference=build_id, base_build_id=base
-            ),
+            base or "(none)",
+            extra=log_events.event("index_build_published", reference=build_id),
         )
         return build_id
 

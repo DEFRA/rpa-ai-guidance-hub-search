@@ -203,14 +203,12 @@ def _to_jobs(
 
 def _log_written(event: indexing_models.IndexSyncEvent, job: jobs.WriteJob) -> None:
     logger.info(
-        "Wrote job to the index",
-        extra=log_events.event(
-            "index_job_written",
-            job=type(job).__name__,
-            document_id=job.document_id,
-            version_id=job.version_id,
-            event_id=event.id,
-        ),
+        "Wrote %s for %s version %s (event %s)",
+        type(job).__name__,
+        job.document_id,
+        job.version_id,
+        event.id,
+        extra=log_events.event("index_job_written", reference=job.version_id),
     )
 
 
@@ -227,7 +225,9 @@ def _traced[Event: cloudevents.CloudEvent](
 
 
 @contextlib.contextmanager
-def _trace(item: message.Message[cloudevents.CloudEvent]) -> Iterator[None]:
+def _trace[Event: cloudevents.CloudEvent](
+    item: message.Message[Event],
+) -> Iterator[None]:
     """Sets the trace id to the event's, or the message's id without one."""
     token = tracing.ctx_trace_id.set(item.payload.cdprequestid or item.message_id)
 
@@ -297,12 +297,12 @@ def hooks(queue: str) -> consumer_hooks.Hooks:
     ) -> None:
         for item in failed:
             logger.error(
-                "Queue message handling failed",
+                "Failed to handle message %s from the %s queue",
+                item.message_id,
+                queue,
                 exc_info=error,
                 extra=log_events.failure(
-                    "queue_message_failed",
-                    queue=queue,
-                    message_id=item.message_id,
+                    "queue_message_failed", reference=item.message_id
                 ),
             )
 

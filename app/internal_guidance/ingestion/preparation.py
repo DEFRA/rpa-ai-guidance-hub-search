@@ -93,13 +93,11 @@ class PreparationWorker:
                 await self._remove(event)
             case cloudevents.UnknownEvent():
                 logger.info(
-                    "Ignored event of unknown type",
-                    extra=log_events.event(
-                        "event_ignored",
-                        event_type=event.type,
-                        event_id=event.id,
-                        event_source=event.source,
-                    ),
+                    "Ignored %s event %s from %s",
+                    event.type,
+                    event.id,
+                    event.source,
+                    extra=log_events.event("event_ignored", reference=event.id),
                 )
 
     async def _index(self, event: models.GuideVersionPublishedV1) -> None:
@@ -122,13 +120,11 @@ class PreparationWorker:
             await self._dispatcher.dispatch(apply_job)
 
         logger.info(
-            "Queued version for the index",
-            extra=log_events.event(
-                "version_queued",
-                document_id=apply_job.document_id,
-                version_id=apply_job.version_id,
-                event_id=event.id,
-            ),
+            "Queued %s version %s for the index (event %s)",
+            apply_job.document_id,
+            apply_job.version_id,
+            event.id,
+            extra=log_events.event("version_queued", reference=apply_job.version_id),
         )
 
     async def _remove(self, event: models.GuideVersionDeletedV1) -> None:
@@ -138,13 +134,11 @@ class PreparationWorker:
             await self._dispatcher.dispatch(job)
 
         logger.info(
-            "Queued removal of version",
-            extra=log_events.event(
-                "version_removal_queued",
-                document_id=job.document_id,
-                version_id=job.version_id,
-                event_id=event.id,
-            ),
+            "Queued removal of %s version %s (event %s)",
+            job.document_id,
+            job.version_id,
+            event.id,
+            extra=log_events.event("version_removal_queued", reference=job.version_id),
         )
 
 
@@ -160,13 +154,13 @@ def _log_unreadable(
         return
 
     logger.warning(
-        "Content of version cannot be read",
+        "Content of %s version %s cannot be read (%s): %s (event %s)",
+        event.document_id,
+        event.version_id,
+        reason,
+        event.data.content_url,
+        event.id,
         extra=log_events.failure(
-            "content_unreadable",
-            document_id=event.document_id,
-            version_id=event.version_id,
-            event_id=event.id,
-            reason=reason,
-            content_url=event.data.content_url,
+            "content_unreadable", reference=event.version_id, reason=reason
         ),
     )

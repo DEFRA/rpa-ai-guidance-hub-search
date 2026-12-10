@@ -63,11 +63,11 @@ class DocumentMatchFinder:
 
         if stored is None:
             logger.warning(
-                "Indexed version has no stored sections",
+                "Document %s version %s is indexed but has no stored sections",
+                document_id,
+                version_id,
                 extra=log_events.failure(
-                    "stored_sections_missing",
-                    document_id=document_id,
-                    version_id=version_id,
+                    "stored_sections_missing", reference=version_id
                 ),
             )
             return None

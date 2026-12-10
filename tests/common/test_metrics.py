@@ -52,6 +52,14 @@ class _StuckAgent:
 
 
 @pytest.fixture
+def small_sender(monkeypatch):
+    """A sender that holds only two metrics, so a stuck agent soon fills it."""
+    small = metrics._Sender(2)
+    monkeypatch.setattr(metrics, "_sender", small)
+    return small
+
+
+@pytest.fixture
 def stuck_agent(metrics_logger):
     agent = _StuckAgent()
     metrics_logger.flush_sync.side_effect = agent.read
@@ -152,13 +160,8 @@ class TestAMetricThatCannotBeSent:
         assert metrics_logger.flush_sync.call_count == 2  # noqa: PLR2004
 
 
+@pytest.mark.usefixtures("small_sender")
 class TestAStuckAgent:
-    @pytest.fixture
-    def sender(self, monkeypatch):
-        small = metrics._Sender(2)
-        monkeypatch.setattr(metrics, "_sender", small)
-        return small
-
     def test_has_metrics_past_the_limit_dropped_and_logged_once(
         self, stuck_agent, caplog
     ):
@@ -176,7 +179,7 @@ class TestAStuckAgent:
         )
 
     def test_sends_what_it_kept_once_the_agent_reads_again(
-        self, sender, metrics_logger, stuck_agent
+        self, small_sender, metrics_logger, stuck_agent
     ):
         metrics.counter("IngestionFailed")
         assert stuck_agent.sending.wait(_WAIT_SECONDS)
@@ -184,7 +187,7 @@ class TestAStuckAgent:
             metrics.counter("IngestionFailed")
 
         stuck_agent.released.set()
-        sender.join()
+        small_sender.join()
 
         # The one being sent, and the two the queue held.
         assert metrics_logger.flush_sync.call_count == 3  # noqa: PLR2004

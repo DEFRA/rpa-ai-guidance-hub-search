@@ -96,7 +96,7 @@ class TestRefresh:
         [checked] = [
             record
             for record in caplog.records
-            if getattr(record, "event", {}).get("type") == "index_build_checked"
+            if getattr(record, "event", {}).get("action") == "index_build_checked"
         ]
         assert checked.levelno == logging.INFO
         assert checked.event["reference"] == build_id

@@ -62,9 +62,14 @@ class TestHooks:
                 await consumer_sqs.wait_for(lambda: counter.called)
 
         (record,) = [r for r in caplog.records if r.name == queue_consumers.__name__]
-        assert record.event == {"type": "queue_message_failed", "outcome": "failure"}
-        assert record.queue == "indexing"
-        assert record.message_id == sent["MessageId"]
+        assert record.event == {
+            "action": "queue_message_failed",
+            "outcome": "failure",
+            "reference": sent["MessageId"],
+        }
+        assert record.getMessage() == (
+            f"Failed to handle message {sent['MessageId']} from the indexing queue"
+        )
         assert record.exc_info is not None
         assert str(record.exc_info[1]) == "index publish failed"
 
@@ -78,7 +83,7 @@ class TestHooks:
                 [_message(events.deleted(), "m-1"), _message(events.deleted(), "m-2")],
             )
 
-        assert [r.message_id for r in caplog.records] == ["m-1", "m-2"]
+        assert [r.event["reference"] for r in caplog.records] == ["m-1", "m-2"]
 
 
 class TestPrepareDuration:
@@ -311,14 +316,20 @@ class TestWrittenBy:
             await queue_consumers._written_by(RecordingWriter(), BUCKET)([written])
 
         (record,) = [r for r in caplog.records if r.name == queue_consumers.__name__]
-        assert record.event == {"type": "index_job_written", "outcome": "success"}
-        assert record.document_id == str(events.apply_job().document_id)
+        job = events.apply_job()
+        assert record.event == {
+            "action": "index_job_written",
+            "outcome": "success",
+            "reference": str(job.version_id),
+        }
+        assert str(job.document_id) in record.getMessage()
 
     async def test_logs_each_written_job_under_its_trace_id(self, caplog):
         """A batch has no one trace id, so each line carries its own message's."""
         first = _job_message(events.apply_job(), number=0, trace_id="t-1")
         second = _job_message(events.apply_job(), number=1, trace_id="t-2")
         caplog.handler.addFilter(log_utils.ExtraFieldsFilter())
+        before = tracing.ctx_trace_id.get(None)
 
         with caplog.at_level("INFO"):
             await queue_consumers._written_by(RecordingWriter(), BUCKET)(
@@ -327,4 +338,4 @@ class TestWrittenBy:
 
         written = [r for r in caplog.records if r.name == queue_consumers.__name__]
         assert [record.trace for record in written] == [{"id": "t-1"}, {"id": "t-2"}]
-        assert tracing.ctx_trace_id.get(None) is None
+        assert tracing.ctx_trace_id.get(None) == before

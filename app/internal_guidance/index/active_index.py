@@ -74,14 +74,11 @@ async def refresh(
             keep.add(_build_id or _EMPTY)
 
         logger.info(
-            "Serving index build %s",
-            build_id,
-            extra=log_events.event(
-                "index_build_serving",
-                schema_version=index_schema.SCHEMA_VERSION,
-                reference=build_id,
-                previous_build_id=_build_id,
-            ),
+            "Serving index schema v%d build %s (was %s)",
+            index_schema.SCHEMA_VERSION,
+            build_id or "(none)",
+            _build_id or "(none)",
+            extra=log_events.event("index_build_serving", reference=build_id),
         )
 
         _index, _build_id = index, build_id

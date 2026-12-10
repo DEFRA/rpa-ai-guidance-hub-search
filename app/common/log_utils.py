@@ -74,8 +74,9 @@ _STANDARD_RECORD_FIELDS = frozenset(
 class DevFormatter(logging.Formatter):
     """A readable line for local development, with each `extra=` field after it.
 
-    Log calls keep their context in `extra=` (see `log_events`), which the ECS
-    formatter writes as fields; a plain format string would drop it.
+    Log calls pass their ECS `event` in `extra=` (see `log_events`), and the trace
+    id is added there too; the ECS formatter writes them as fields, but a plain
+    format string would drop them.
     """
 
     def format(self, record: logging.LogRecord) -> str:

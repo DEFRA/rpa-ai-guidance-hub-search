@@ -109,9 +109,13 @@ class TestPublished:
 
         assert dispatcher.jobs == []
         (record,) = caplog.records
-        assert record.event == {"type": "content_unreadable", "outcome": "failure"}
-        assert record.reason == "missing"
-        assert record.document_id == str(guides.DOCUMENT_ID)
+        assert record.event == {
+            "action": "content_unreadable",
+            "outcome": "failure",
+            "reference": str(guides.VERSION_ID),
+            "reason": "missing",
+        }
+        assert str(guides.DOCUMENT_ID) in record.getMessage()
 
     async def test_raises_when_the_content_may_not_be_read(
         self, mocker, worker, s3_client, dispatcher, caplog
@@ -126,7 +130,7 @@ class TestPublished:
 
         assert dispatcher.jobs == []
         (record,) = caplog.records
-        assert record.reason == "access_denied"
+        assert record.event["reason"] == "access_denied"
 
     async def test_refuses_content_in_another_bucket(self, worker, dispatcher):
         event = events.published(bucket="someone-elses-bucket")

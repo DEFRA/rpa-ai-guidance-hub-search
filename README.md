@@ -487,6 +487,22 @@ Keep each dimension's values few: never a term, user, document or version id. Us
 (how many searches, and how many find nothing) is the UI's to count, and a duration's
 sample count gives the rate.
 
+## Logs
+
+In CDP, logs are written as ECS JSON (`logging.json`), and CDP's log pipeline keeps only
+an allowlisted set of fields: any other field on a line is dropped before OpenSearch.
+So a log call puts what an investigator needs in its message, as `%s` arguments, and
+names what happened with `extra=log_events.event(...)` (or `log_events.failure`). That
+gives `event.action` (e.g. `version_applied`) and `event.outcome`, plus `event.reference`
+(the id the line is about) and `event.reason` when given. All four are kept, so lines
+can be grouped and counted by `event.action` whatever their message.
+`tests/unit/common/test_log_events.py` checks these fields against CDP's allowlist, and
+that every log call in `app/` takes its `extra` from `log_events`. Never log what a person
+typed.
+
+`@defra/cdp-log-pipeline` shows what CDP would keep of a line; the dev orchestrator's
+`logs` profile runs it over every container.
+
 ## Pipelines
 
 ### Dependabot

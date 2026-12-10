@@ -33,10 +33,9 @@ async def get_mongo_client(config: app_config.AppConfig) -> pymongo.AsyncMongoCl
             )
 
         logger.info(
-            "Testing MongoDB connection",
-            extra=log_events.event(
-                "mongo_connection_test", mongo_database=config.mongo_database
-            ),
+            "Testing MongoDB connection to database %s",
+            config.mongo_database,
+            extra=log_events.event("mongo_connection_test"),
         )
         await check_connection(client.get_database(config.mongo_database))
     return client
