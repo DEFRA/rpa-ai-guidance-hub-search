@@ -5,6 +5,7 @@ This is work-in-progress. See [To Do List](./TODO.md)
 - [rpa-ai-guidance-hub-search](#rpa-ai-guidance-hub-search)
   - [Requirements](#requirements)
     - [Python](#python)
+    - [Environment Variable Configuration](#environment-variable-configuration)
     - [Linting and Formatting](#linting-and-formatting)
     - [Docker](#docker)
   - [Local development](#local-development)
@@ -12,6 +13,12 @@ This is work-in-progress. See [To Do List](./TODO.md)
     - [Development](#development)
     - [Testing](#testing)
     - [Production Mode](#production-mode)
+  - [Where code goes](#where-code-goes)
+    - [Domains](#domains)
+    - [Schemas and models](#schemas-and-models)
+    - [Ids](#ids)
+    - [Guarding routes](#guarding-routes)
+  - [Authentication](#authentication)
   - [API endpoints](#api-endpoints)
   - [The indexing queue's events](#the-indexing-queues-events)
   - [Custom Cloudwatch Metrics](#custom-cloudwatch-metrics)
@@ -64,6 +71,19 @@ For local development - see [instructions below](#local-development).
 | `SQS_SHUTDOWN_TIMEOUT_SECONDS` | How long the queue consumers wait for messages in flight on shutdown; uvicorn waits 5 seconds longer. | `20` |
 | `MANAGED_DOCS_S3_BUCKET` | The only bucket a version's `contentUrl` may name; the API writes each version's `content.md` there. | `rpa-ai-guidance-hub-managed-docs` |
 | `SEARCH_STORE_S3_BUCKET` | Where sections, staged chunk sets and index builds are kept | `rpa-ai-guidance-hub-search-store` |
+
+#### Authentication Configuration
+
+| Variable | Required | Description | Default |
+| --- | --- | --- | --- |
+| `AWS_ACCOUNT` | with `USE_AUTH` (set by CDP) | 12-digit AWS account ID. Forms the caller role ARNs, see [Authentication](#authentication) | |
+| `USE_AUTH` | no | Require a CDP web-identity token on API routes, see [Authentication](#authentication) | `false` |
+| `CDP_JWT_ISSUER` | with `USE_AUTH` (set by CDP) | Expected token issuer (`iss`) | |
+| `CDP_JWT_JWKS_URI` | with `USE_AUTH` (set by CDP) | URL of the issuer's JWKS, used to verify token signatures | |
+
+`AWS_ACCOUNT`, `CDP_JWT_ISSUER` and `CDP_JWT_JWKS_URI` are injected automatically by the CDP
+platform, so they are never set in a deployed environment's config. They only need to be in `.env`
+for local runs.
 
 ### Linting and Formatting
 
@@ -220,6 +240,21 @@ To test the application run:
 uv run pytest
 ```
 
+#### Auth tests
+
+`tests/entrypoints/http/auth/` exercises the real authentication flow offline: a request goes through
+`PyJWKClient`, signature and claim checks, and the caller check, and the test asserts the response
+and the log lines. Nothing touches the network.
+
+- The issuer's JWKS endpoint is played back by [vcrpy](https://vcrpy.readthedocs.io/) from the
+  cassettes in `tests/entrypoints/http/auth/cassettes/` (`record_mode="none"`, so any unexpected request fails the test).
+- The keys in `tests/entrypoints/http/auth/keys/` are **fake**, throwaway keys: they are labelled as such, protect
+  nothing, and must never be used anywhere real. They sign the test tokens (`jwks.token("expired")`,
+  `jwks.token("forged_signature")` ...; see `tests/entrypoints/http/auth/jwks.py`), and the cassettes serve their public
+  halves. If you regenerate a key, regenerate its public JWK in every cassette that serves it.
+- Guards are tested at every level they can be applied: app, router, `include_router`, route and
+  handler parameter, plus stacked guards and the real app's wiring.
+
 ## Where code goes
 
 ### Domains
@@ -352,6 +387,71 @@ mypy refuses one where another belongs:
 - **`SectionId` and `ChunkId`** are `str`, hashed from what they identify unless
   the source supplies its own.
 
+### Guarding routes
+
+Routes are guarded by a FastAPI dependency from `app/entrypoints/http/auth/service.py`, and the guard can go at any level:
+
+```python
+from app.entrypoints.http.auth import callers, service
+
+app = fastapi.FastAPI(
+    dependencies=[fastapi.Depends(service.allow_all_known())]
+)  # whole app
+router = fastapi.APIRouter(
+    dependencies=[fastapi.Depends(service.allow_all_known())]
+)  # one router
+
+
+@router.get(
+    "/thing",
+    dependencies=[fastapi.Depends(service.allow(callers.KnownCallers.GUIDANCE_HUB_UI))],
+)
+async def thing() -> None: ...  # one route
+```
+
+- `allow_all_known()` admits every caller in `KnownCallers`; `allow(*names)` admits only those named.
+  Stacking guards is safe: the most restrictive one wins.
+- To add a caller, add it to `KnownCallers` in `app/entrypoints/http/auth/callers.py`. Names are checked when the route
+  is declared, so a typo fails at import instead of returning 403s.
+- As built, `create_app` in `app/entrypoints/fastapi.py` puts one guard on a router that holds every
+  route except `/health`. The guard checks `USE_AUTH` per request, from the injected config.
+  A new router should be included there, or guarded itself.
+  `tests/entrypoints/http/auth/test_jwks_integration.py` fails if any documented operation answers a tokenless request
+  with something other than 401.
+
+## Authentication
+
+The search service can require callers to present a CDP web-identity token. It is **off by default**
+(`USE_AUTH=false`) so local development needs nothing; turn it on with `USE_AUTH=true` plus
+`AWS_ACCOUNT`, `CDP_JWT_ISSUER` and `CDP_JWT_JWKS_URI` (CDP supplies all three in a deployed environment; set them in `.env` locally). When on, every route except `/health` and the generated
+docs (`/docs`, `/redoc`, `/openapi.json`) needs one.
+
+**What a caller sends:** `Authorization: Bearer <jwt>`.
+
+**What the service checks, in order:**
+
+1. The header is a bearer token.
+2. The token's `kid` matches a key in the issuer's JWKS (fetched from `CDP_JWT_JWKS_URI` and cached;
+   PyJWT refreshes it when it sees an unknown `kid`, at most once per cooldown).
+3. The signature is valid, the algorithm is `RS256`, `iss` equals `CDP_JWT_ISSUER`, `aud` is
+   `rpa_ai_guidance_hub_search`, and `exp` is present and in the future (`nbf`, if present, has passed).
+4. The `sub` is a role ARN of the form `arn:aws:iam::<AWS_ACCOUNT>:role/<name>` where `<name>` is a
+   known caller (currently `rpa-ai-guidance-hub-api` and `rpa-ai-guidance-hub-ui`), and that caller is allowed on the route.
+
+**Responses.** They are deliberately generic, so a caller cannot probe which check failed; the
+specific reason is only in the logs (from the `app.entrypoints.http.auth.service` logger).
+
+| Status | Detail | Meaning |
+| --- | --- | --- |
+| 401 | `Missing or malformed bearer token` | No header, wrong scheme, or empty token |
+| 401 | `Token has expired` | `exp` has passed |
+| 401 | `Invalid token` | Not a JWT, or no matching signing key |
+| 403 | `Invalid token` | Bad signature, issuer, audience, algorithm, or a missing/immature claim |
+| 403 | `Forbidden` | Valid token, but the subject is not a known caller, or the caller is not allowed on this route |
+| 503 | `Unable to verify token at this time` | The JWKS endpoint is unreachable or returned something unusable |
+
+Tokens are never logged, and neither are exceptions' tracebacks for auth failures.
+
 ## API endpoints
 
 | Endpoint                        | Description                    |
@@ -365,6 +465,9 @@ mypy refuses one where another belongs:
 | `GET: /v1/internal-guidance/docs/{documentId}/matches` | Every place the words (`q`) are in the document's indexed version, as `GET /v1/documents/{documentId}/matches` |
 | `PUT: /v1/internal-guidance/docs/{documentId}` | `PUT /documents/{documentId}/versions/{versionId}` with the version in the body (`versionId`). `http` mode only. |
 | `DELETE: /v1/internal-guidance/docs/{documentId}?versionId=` | `DELETE /documents/{documentId}/versions/{versionId}` with the version in the query. `http` mode only. |
+
+All routes except `/health` and the generated docs require a token when `USE_AUTH=true`, see
+[Authentication](#authentication).
 
 Each index type gets routes of its own under `/v1/{index}` (`internal-guidance` today), named after OpenSearch's where they can be. The routes above them stay as they are for the callers that use them; both answer from the same code, and the newer ones' tests check that they answer the same.
 

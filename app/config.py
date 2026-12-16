@@ -47,6 +47,21 @@ class AppConfig(pydantic_settings.BaseSettings):
     enable_metrics: bool = False
     ingestion_mode: IngestionMode = IngestionMode.HTTP
     tracing_header: str = "x-cdp-request-id"
+    aws_account: str | None = pydantic.Field(
+        default=None,
+        pattern=r"^[0-9]{12}$",
+        description="AWS account ID, which forms the caller role ARNs",
+    )
+    use_auth: bool = pydantic.Field(
+        default=False,
+        description="Whether to require a CDP web-identity token on API routes",
+    )
+    cdp_jwt_issuer: str | None = pydantic.Field(
+        default=None, description="JWT issuer for CDP authentication, if any"
+    )
+    cdp_jwt_jwks_uri: str | None = pydantic.Field(
+        default=None, description="JWKS URL for CDP authentication, if any"
+    )
 
     @pydantic.field_validator("search_index_sync_sqs_queue_url")
     @classmethod
@@ -57,6 +72,24 @@ class AppConfig(pydantic_settings.BaseSettings):
             raise ValueError(msg)
 
         return v
+
+    @pydantic.model_validator(mode="after")
+    def validate_auth_settings(self) -> AppConfig:
+        """Require the account, issuer and JWKS URI whenever auth is on."""
+        if not self.use_auth:
+            return self
+
+        missing = [
+            name.upper()
+            for name in ("aws_account", "cdp_jwt_issuer", "cdp_jwt_jwks_uri")
+            if not getattr(self, name)
+        ]
+
+        if missing:
+            msg = f"USE_AUTH is enabled but these are not set: {', '.join(missing)}"
+            raise ValueError(msg)
+
+        return self
 
 
 _config: AppConfig | None = None

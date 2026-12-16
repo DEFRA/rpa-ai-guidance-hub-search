@@ -1684,6 +1684,15 @@ wheels = [
 ]
 
 [[package]]
+name = "pyjwt"
+version = "2.15.1"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/43/ea/5194e52748b0da83d71e082d75496eaec6e58f419f5e184786ded517e6a9/pyjwt-2.15.1.tar.gz", hash = "sha256:4f259e80cdfb6b3fc18a7de51fd1ef9ec79652f25019bae68975ca2468a34df8", size = 121252, upload-time = "2026-09-28T18:40:42.598Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/50/ca/44de4e75f8aadc457f0634be3b542815078ded46dca30efb960edeecad6e/pyjwt-2.15.1-py3-none-any.whl", hash = "sha256:42d59d631f7768a1028a64c7ff581a9bf7519804daf91fc5b6c56e30eec5e193", size = 33860, upload-time = "2026-09-28T18:40:41.429Z" },
+]
+
+[[package]]
 name = "pymongo"
 version = "4.20.2"
 source = { registry = "https://pypi.org/simple" }
@@ -2061,6 +2070,7 @@ dependencies = [
     { name = "multidict" },
     { name = "opentelemetry-api" },
     { name = "pydantic-settings" },
+    { name = "pyjwt" },
     { name = "pymongo", extra = ["aws", "encryption", "snappy"] },
     { name = "rapidfuzz" },
     { name = "tantivy" },
@@ -2087,6 +2097,7 @@ dev = [
     { name = "types-aiofiles" },
     { name = "types-boto3", extra = ["s3", "sqs"] },
     { name = "types-pyyaml" },
+    { name = "vcrpy" },
 ]
 
 [package.metadata]
@@ -2103,6 +2114,7 @@ requires-dist = [
     { name = "multidict", specifier = "==7.2.1" },
     { name = "opentelemetry-api", specifier = "==1.45.3" },
     { name = "pydantic-settings", specifier = "==2.16.3" },
+    { name = "pyjwt", specifier = "==2.15.1" },
     { name = "pymongo", extras = ["aws", "encryption", "snappy", "zstd"], specifier = "==4.20.2" },
     { name = "rapidfuzz", specifier = "==3.14.7" },
     { name = "tantivy", specifier = "==0.27.0" },
@@ -2129,6 +2141,7 @@ dev = [
     { name = "types-aiofiles", specifier = "==25.1.0.20261107" },
     { name = "types-boto3", extras = ["s3", "sqs"], specifier = "==1.44.17" },
     { name = "types-pyyaml", specifier = "==6.0.12.20261122" },
+    { name = "vcrpy", specifier = "==9.4.2" },
 ]
 
 [[package]]
@@ -2497,6 +2510,19 @@ dependencies = [
 sdist = { url = "https://files.pythonhosted.org/packages/60/32/ed1b49f4eca183639f1048bc48494c8e24386c865dce1357cd108d5871ea/uvicorn-0.55.0.tar.gz", hash = "sha256:b65ae5f0f30cdcbc26a104b93d7d19723aa5f46fec3915a6c247d5795449331c", size = 114540, upload-time = "2026-11-28T13:03:51.048Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/d2/05/3f8e143f2180eb21ed5e28b3c319143960c797c68852744c4d9116480928/uvicorn-0.55.0-py3-none-any.whl", hash = "sha256:bee604c5af6e15fb0584913c632b222c09db1048c26fc05053203207c4b9e37d", size = 87457, upload-time = "2026-11-28T13:03:49.635Z" },
+]
+
+[[package]]
+name = "vcrpy"
+version = "9.4.2"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "pyyaml" },
+    { name = "wrapt" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/1a/41/8dc8359ffee99a6e762bf4d55081944c354bfadff62c72b05d59c69c3e04/vcrpy-9.4.2.tar.gz", hash = "sha256:2ffc051adf50d9a83326c8d365c29929cd6788cef647326b55502b59276d443a", size = 123096, upload-time = "2026-11-02T20:24:46.692Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/1a/96/f52f4a4c664fc3f9680fc6590bbdaf032833a3e1cefaed33d2b3c8b8be0a/vcrpy-9.4.2-py3-none-any.whl", hash = "sha256:ae6644e018e0663d4afd7cb232e029b4557ffccac2473b9ad4717f135b010b75", size = 57930, upload-time = "2026-11-02T20:24:45.152Z" },
 ]
 
 [[package]]

@@ -77,6 +77,46 @@ class TestAppConfig:
         ):
             config.AppConfig()
 
+    def test_auth_is_off_by_default(self):
+        assert config.AppConfig().use_auth is False
+
+    def test_accepts_auth_with_an_account_issuer_and_jwks_uri(self):
+        cfg = config.AppConfig(
+            use_auth=True,
+            aws_account="123456789012",
+            cdp_jwt_issuer="https://issuer.example",
+            cdp_jwt_jwks_uri="https://issuer.example/.well-known/jwks.json",
+        )
+
+        assert cfg.use_auth is True
+
+    @pytest.mark.parametrize(
+        ("auth_settings", "missing"),
+        [
+            ((None, None, None), "AWS_ACCOUNT, CDP_JWT_ISSUER, CDP_JWT_JWKS_URI"),
+            (("123456789012", None, "https://issuer.example/jwks"), "CDP_JWT_ISSUER"),
+            (
+                ("123456789012", "https://issuer.example", None),
+                "CDP_JWT_JWKS_URI",
+            ),
+            ((None, "https://issuer.example", "https://i/jwks"), "AWS_ACCOUNT"),
+        ],
+    )
+    def test_rejects_auth_without_its_settings(self, auth_settings, missing):
+        account, issuer, jwks_uri = auth_settings
+
+        with pytest.raises(pydantic.ValidationError, match=rf"not set: {missing} \["):
+            config.AppConfig(
+                use_auth=True,
+                aws_account=account,
+                cdp_jwt_issuer=issuer,
+                cdp_jwt_jwks_uri=jwks_uri,
+            )
+
+    def test_rejects_an_account_that_is_not_12_digits(self):
+        with pytest.raises(pydantic.ValidationError, match="aws_account"):
+            config.AppConfig(aws_account="1234")
+
 
 @pytest.mark.usefixtures("unset_config_singleton")
 class TestGetConfig:
