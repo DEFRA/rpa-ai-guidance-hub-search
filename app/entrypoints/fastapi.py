@@ -34,8 +34,10 @@ GRACEFUL_SHUTDOWN_MARGIN_SECONDS = 5
 @asynccontextmanager
 async def lifespan(_: fastapi.FastAPI) -> AsyncGenerator[None]:
     config = app_config.get_config()
+
     if config.use_auth:
         logger.info("Using WebIdentity authentication for API routes")
+
     client = await mongo.get_mongo_client(config)
     logger.info("MongoDB client connected")
 
@@ -93,15 +95,18 @@ async def _require_auth_if_enabled(
 def openapi_schema(app: fastapi.FastAPI, *, auth: bool) -> dict[str, Any]:
     """The app's OpenAPI document, describing authentication only if `auth`."""
     documented = fastapi.FastAPI.openapi(app)
+
     if auth:
         return documented
 
     schema = copy.deepcopy(documented)
     schema.get("components", {}).pop("securitySchemes", None)
+
     for operations in schema["paths"].values():
         for operation in operations.values():
             if isinstance(operation, dict):
                 operation.pop("security", None)
+
     return schema
 
 

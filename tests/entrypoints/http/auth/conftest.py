@@ -30,11 +30,13 @@ def auth_env(monkeypatch) -> jwt.PyJWKClient:
     """A cold JWKS client per test, and a second known caller."""
     client = jwt.PyJWKClient(jwks.JWKS_URI)
     monkeypatch.setattr(service, "_jwk_client", client)
+
     monkeypatch.setitem(
         callers.CALLERS_BY_NAME,
         jwks.OTHER_CALLER,
         callers.ServiceCaller(name=jwks.OTHER_CALLER),
     )
+
     return client
 
 
@@ -47,6 +49,7 @@ def jwks_cassette(request) -> Callable[[str], contextlib.AbstractContextManager]
     def _use(name: str) -> Iterator[Any]:
         recorder = vcr.VCR(record_mode="none")
         path = jwks.CASSETTES / f"{name}.yaml"
+
         with recorder.use_cassette(str(path)) as cassette:
             yield cassette
 
@@ -60,6 +63,7 @@ def make_client(auth_config) -> Callable[..., testclient.TestClient]:
     ) -> testclient.TestClient:
         chosen = cfg or auth_config
         app.dependency_overrides[config.get_config] = lambda: chosen
+
         return testclient.TestClient(app, raise_server_exceptions=False)
 
     return _make

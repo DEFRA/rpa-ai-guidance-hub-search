@@ -246,12 +246,16 @@ uv run pytest
 `PyJWKClient`, signature and claim checks, and the caller check, and the test asserts the response
 and the log lines. Nothing touches the network.
 
-- The issuer's JWKS endpoint is played back by [vcrpy](https://vcrpy.readthedocs.io/) from the
-  cassettes in `tests/entrypoints/http/auth/cassettes/` (`record_mode="none"`, so any unexpected request fails the test).
+- The issuer's JWKS endpoint (a fake `https://fake-issuer.invalid/...` URL) is played back by
+  [vcrpy](https://vcrpy.readthedocs.io/) from the cassettes in `tests/entrypoints/http/auth/cassettes/`
+  (`record_mode="none"`, so any unexpected request fails the test). Nothing was recorded: the cassettes are generated.
 - The keys in `tests/entrypoints/http/auth/keys/` are **fake**, throwaway keys: they are labelled as such, protect
   nothing, and must never be used anywhere real. They sign the test tokens (`jwks.token("expired")`,
   `jwks.token("forged_signature")` ...; see `tests/entrypoints/http/auth/jwks.py`), and the cassettes serve their public
-  halves. If you regenerate a key, regenerate its public JWK in every cassette that serves it.
+  halves.
+- Both are written by `scripts/generate_auth_fixtures.py`; never edit them by hand. `uv run task auth-fixtures`
+  rebuilds the cassettes from the keys, and `uv run task auth-fixtures --new-keys` makes new keys first.
+  `tests/unit/scripts/test_generate_auth_fixtures.py` fails if the cassettes are stale.
 - Guards are tested at every level they can be applied: app, router, `include_router`, route and
   handler parameter, plus stacked guards and the real app's wiring.
 

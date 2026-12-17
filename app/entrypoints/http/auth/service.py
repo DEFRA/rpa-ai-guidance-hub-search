@@ -52,6 +52,7 @@ def allow(*names: str) -> CallerCheck:
         request: fastapi.Request, config: dependencies.Config
     ) -> callers.ServiceCaller:
         claims = await _verify_caller(request, config)
+
         sub = claims.get("sub")
         caller = (
             callers.get_caller_by_arn(sub, config.aws_account)
@@ -74,6 +75,7 @@ def allow(*names: str) -> CallerCheck:
                 request.method,
                 request.url.path,
             )
+
             raise fastapi.HTTPException(
                 status_code=fastapi.status.HTTP_403_FORBIDDEN,
                 detail="Forbidden",

@@ -39,6 +39,7 @@ def build_app(
     app = fastapi.FastAPI(dependencies=scoped if level == "global" else [])
     router = fastapi.APIRouter(dependencies=scoped if level == "router" else [])
     route_deps = scoped if level == "route" else []
+
     if route_guard:
         route_deps = [*route_deps, fastapi.Depends(route_guard)]
 
@@ -49,6 +50,7 @@ def build_app(
             caller: Annotated[callers.ServiceCaller, dep],
         ) -> dict[str, str]:
             calls.append("handler")
+
             return {"caller": caller.name}
 
     else:
@@ -56,6 +58,7 @@ def build_app(
         @router.get("/secure", dependencies=route_deps)
         async def secure(n: int = 0) -> dict[str, int]:
             calls.append("handler")
+
             return {"n": n}
 
     open_router = fastapi.APIRouter()
@@ -66,6 +69,7 @@ def build_app(
 
     app.include_router(router, dependencies=scoped if level == "include" else [])
     app.include_router(open_router)
+
     return app
 
 
@@ -77,6 +81,7 @@ def assert_no_leak(token: str, response, caplog) -> None:
     assert token not in caplog.text
     assert token not in response.text
     assert "Traceback" not in caplog.text
+
     for record in caplog.records:
         assert record.exc_info is None
 
@@ -97,6 +102,7 @@ class TestHappyPath:
         with jwks_cassette("one_key") as cassette:
             for _ in range(3):
                 token = jwks.token("valid")
+
                 assert client.get("/secure", headers=bearer(token)).status_code == 200
 
         assert cassette.play_count == 1
@@ -276,6 +282,7 @@ class TestJwksEndpoint:
         with jwks_cassette("one_key") as cassette:
             for _ in range(3):
                 token = jwks.token("second_key")
+
                 assert client.get("/secure", headers=bearer(token)).status_code == 401
 
         assert cassette.play_count == 1
@@ -285,7 +292,9 @@ class TestJwksEndpoint:
     ):
         with jwks_cassette("rotated_keys") as cassette:
             old = client.get("/secure", headers=bearer(jwks.token("valid")))
+
             auth_env._last_successful_fetch -= 1_000
+
             new = client.get("/secure", headers=bearer(jwks.token("second_key")))
 
         assert (old.status_code, new.status_code) == (200, 200)
@@ -298,6 +307,7 @@ class TestGuardLevels:
         def _serve(level: str, path: str, token: str | None):
             client = make_client(build_app(level))
             headers = bearer(token) if token else {}
+
             with jwks_cassette("one_key") as c:
                 return client.get(path, headers=headers), c
 
@@ -409,6 +419,7 @@ class TestRealAppWiring:
             app.dependency_overrides[active_index.get_chunk_index] = (
                 fake_chunk_index.InMemoryChunkIndex
             )
+
             return make_client(app, cfg)
 
         return _make
@@ -515,6 +526,7 @@ class TestRealAppWiring:
             config.IngestionMode.HTTP, config.AppConfig.model_construct()
         )
         before = entrypoint.openapi_schema(app, auth=True)
+
         entrypoint.openapi_schema(app, auth=False)
 
         assert entrypoint.openapi_schema(app, auth=True) == before

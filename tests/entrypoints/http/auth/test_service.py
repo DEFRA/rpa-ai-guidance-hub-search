@@ -102,6 +102,8 @@ class TestVerifyCaller:
         decode = mocker.patch("jwt.decode", return_value={"sub": "x"})
         request = MagicMock(headers={"Authorization": f"{scheme} abc.def.ghi"})
 
-        assert await service._verify_caller(request, auth_config) == {"sub": "x"}
+        claims = await service._verify_caller(request, auth_config)
+
+        assert claims == {"sub": "x"}
         get_key.assert_called_once_with("abc.def.ghi")
         assert decode.call_args.args[0] == "abc.def.ghi"
