@@ -248,14 +248,12 @@ and the log lines. Nothing touches the network.
 
 - The issuer's JWKS endpoint (a fake `https://fake-issuer.invalid/...` URL) is played back by
   [vcrpy](https://vcrpy.readthedocs.io/) from the cassettes in `tests/entrypoints/http/auth/cassettes/`
-  (`record_mode="none"`, so any unexpected request fails the test). Nothing was recorded: the cassettes are generated.
+  (`record_mode="none"`, so any unexpected request fails the test). Nothing was recorded: the cassettes are hand-kept.
 - The keys in `tests/entrypoints/http/auth/keys/` are **fake**, throwaway keys: they are labelled as such, protect
   nothing, and must never be used anywhere real. They sign the test tokens (`jwks.token("expired")`,
   `jwks.token("forged_signature")` ...; see `tests/entrypoints/http/auth/jwks.py`), and the cassettes serve their public
   halves.
-- Both are written by `scripts/generate_auth_fixtures.py`; never edit them by hand. `uv run task auth-fixtures`
-  rebuilds the cassettes from the keys, and `uv run task auth-fixtures --new-keys` makes new keys first.
-  `tests/unit/scripts/test_generate_auth_fixtures.py` fails if the cassettes are stale.
+- The cassettes must serve the public halves of these keys at `jwks.JWKS_URI`; change keys and cassettes together.
 - Guards are tested at every level they can be applied: app, router, `include_router`, route and
   handler parameter, plus stacked guards and the real app's wiring.
 
