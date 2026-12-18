@@ -125,7 +125,11 @@ async def _verify_caller(
         signing_key: jwt.PyJWK = await asyncio.to_thread(
             jwt_client.get_signing_key_from_jwt, token
         )
-    except (jwt.PyJWKClientConnectionError, json.JSONDecodeError) as err:
+    except (
+        jwt.PyJWKClientConnectionError,
+        jwt.PyJWKSetError,
+        json.JSONDecodeError,
+    ) as err:
         logger.error("Could not fetch signing keys")
 
         raise fastapi.HTTPException(

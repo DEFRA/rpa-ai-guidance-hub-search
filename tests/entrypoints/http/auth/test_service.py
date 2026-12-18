@@ -1,4 +1,4 @@
-from unittest.mock import AsyncMock, MagicMock
+from unittest import mock
 
 import fastapi
 import pytest
@@ -7,14 +7,14 @@ from app.entrypoints.http.auth import callers, service
 
 ACCOUNT = "123456789012"
 API_ARN = f"arn:aws:iam::{ACCOUNT}:role/rpa-ai-guidance-hub-api"
-CONFIG = MagicMock(aws_account=ACCOUNT)
+CONFIG = mock.MagicMock(aws_account=ACCOUNT)
 
 
 @pytest.fixture
 def mock_claims(mocker):
     def _set(sub: str) -> None:
         mocker.patch.object(
-            service, "_verify_caller", AsyncMock(return_value={"sub": sub})
+            service, "_verify_caller", mock.AsyncMock(return_value={"sub": sub})
         )
 
     return _set
@@ -33,7 +33,7 @@ class TestAllow:
         mock_claims(API_ARN)
         check = service.allow(callers.KnownCallers.GUIDANCE_HUB_API)
 
-        caller = await check(MagicMock(), CONFIG)
+        caller = await check(mock.MagicMock(), CONFIG)
 
         assert caller.name == "rpa-ai-guidance-hub-api"
 
@@ -42,16 +42,16 @@ class TestAllow:
         check = service.allow(callers.KnownCallers.GUIDANCE_HUB_API)
 
         with pytest.raises(fastapi.HTTPException) as exc:
-            await check(MagicMock(), CONFIG)
+            await check(mock.MagicMock(), CONFIG)
 
         assert exc.value.status_code == fastapi.status.HTTP_403_FORBIDDEN
 
     async def test_missing_sub_is_forbidden(self, mocker):
-        mocker.patch.object(service, "_verify_caller", AsyncMock(return_value={}))
+        mocker.patch.object(service, "_verify_caller", mock.AsyncMock(return_value={}))
         check = service.allow(callers.KnownCallers.GUIDANCE_HUB_API)
 
         with pytest.raises(fastapi.HTTPException) as exc:
-            await check(MagicMock(), CONFIG)
+            await check(mock.MagicMock(), CONFIG)
 
         assert exc.value.status_code == fastapi.status.HTTP_403_FORBIDDEN
 
@@ -63,7 +63,7 @@ class TestAllowAllKnown:
         for known in callers.KnownCallers:
             mock_claims(callers.CALLERS_BY_NAME[known].arn(ACCOUNT))
 
-            caller = await check(MagicMock(), CONFIG)
+            caller = await check(mock.MagicMock(), CONFIG)
 
             assert caller.name == known
 
@@ -85,7 +85,9 @@ class TestVerifyCaller:
     async def test_missing_or_non_bearer_header_is_unauthorised(
         self, auth_config, header
     ):
-        request = MagicMock(headers={} if header is None else {"Authorization": header})
+        request = mock.MagicMock(
+            headers={} if header is None else {"Authorization": header}
+        )
 
         with pytest.raises(fastapi.HTTPException) as exc:
             await service._verify_caller(request, auth_config)
@@ -97,10 +99,10 @@ class TestVerifyCaller:
         self, mocker, auth_env, auth_config, scheme
     ):
         get_key = mocker.patch.object(
-            auth_env, "get_signing_key_from_jwt", return_value=MagicMock()
+            auth_env, "get_signing_key_from_jwt", return_value=mock.MagicMock()
         )
         decode = mocker.patch("jwt.decode", return_value={"sub": "x"})
-        request = MagicMock(headers={"Authorization": f"{scheme} abc.def.ghi"})
+        request = mock.MagicMock(headers={"Authorization": f"{scheme} abc.def.ghi"})
 
         claims = await service._verify_caller(request, auth_config)
 

@@ -262,11 +262,11 @@ class TestJwksEndpoint:
         assert "Could not fetch signing keys" in caplog.text
         assert_no_leak(token, response, caplog)
 
-    def test_a_malformed_key_set_is_never_a_server_error(self, client, jwks_cassette):
+    def test_a_malformed_key_set_is_service_unavailable(self, client, jwks_cassette):
         with jwks_cassette("malformed_keyset"):
             response = client.get("/secure", headers=bearer(jwks.token("valid")))
 
-        assert response.status_code in {401, 503}
+        assert response.status_code == 503
 
     def test_a_non_json_key_set_is_service_unavailable(self, client, auth_env, mocker):
         # Not a cassette: vcrpy's stub swallows exceptions raised inside `with response:`.
