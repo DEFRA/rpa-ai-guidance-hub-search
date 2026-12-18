@@ -1,0 +1,37 @@
+# FAKE test fixture: keep in step with ../keys/ and jwks.JWKS_URI.
+# FAKE, test-only JWKS responses from a fake issuer, serving the public halves
+# of the throwaway keys in ../keys/. Do not use anywhere real.
+interactions:
+- request:
+    body: null
+    headers: {}
+    method: GET
+    uri: https://fake-issuer.invalid/.well-known/jwks.json
+  response:
+    body:
+      string: '{"keys": [{"kty": "RSA", "key_ops": ["verify"], "n": "sP3sjhrPn33G-z1yjjdW_8HcAUrIlCKtR6jM--xclOwFMmwykghQ542t09P9dFE3g5DYEaEnNruU9weaJxK9QIx8yor7_fc1svRgEhpPLzNRKLol0rk6pHGy4AqDww7ScJfDdLwbLU0cp8-sgZt9UOkFm_mNAmTlEhrBycyGjvUq8wCPmQdx92MmiyulBTWxy1v-a4ZkyHOQBLDlivlYxHUXHNaDPPZuF6D2f5Rui_6DR5F6YAiBe8uzXUuCG0qLjxP_-FanMx3Ma6aAfFytz_q3BNT2mMzZy8eQ0MbCqx-pjpI6bgWYXH4-KFNevOxhnKwu3L7NWFDat6dn7gI-sQ",
+        "e": "AQAB", "kid": "FAKE-test-key-do-not-use-1", "use": "sig", "alg": "RS256"}]}'
+    headers: &id001
+      Content-Type:
+      - application/json
+      X-Fake-Fixture:
+      - FAKE test fixture
+    status:
+      code: 200
+      message: OK
+- request:
+    body: null
+    headers: {}
+    method: GET
+    uri: https://fake-issuer.invalid/.well-known/jwks.json
+  response:
+    body:
+      string: '{"keys": [{"kty": "RSA", "key_ops": ["verify"], "n": "sP3sjhrPn33G-z1yjjdW_8HcAUrIlCKtR6jM--xclOwFMmwykghQ542t09P9dFE3g5DYEaEnNruU9weaJxK9QIx8yor7_fc1svRgEhpPLzNRKLol0rk6pHGy4AqDww7ScJfDdLwbLU0cp8-sgZt9UOkFm_mNAmTlEhrBycyGjvUq8wCPmQdx92MmiyulBTWxy1v-a4ZkyHOQBLDlivlYxHUXHNaDPPZuF6D2f5Rui_6DR5F6YAiBe8uzXUuCG0qLjxP_-FanMx3Ma6aAfFytz_q3BNT2mMzZy8eQ0MbCqx-pjpI6bgWYXH4-KFNevOxhnKwu3L7NWFDat6dn7gI-sQ",
+        "e": "AQAB", "kid": "FAKE-test-key-do-not-use-1", "use": "sig", "alg": "RS256"}, {"kty":
+        "RSA", "key_ops": ["verify"], "n": "raY3oj7sWNmf3Z9MaZULXUQj4z_iTo1UP6mbN3E5oY9ggHSSWmqP7c5rAQJzXWpKu-IK1RmOs1jfOTUTGAI61h-h0eWLdA68Dl8epup3uylxwA3mYdkrEtCjBsFPWI6B0F2ghuaHxSBipgvukgza7d7nRsY9ab4LE7ZHJWI_EXlIIBmZmypYnYA3WzTQmcwEQyKPz9uVmFesGqfG4laiWUVLY4o-tMgU-QKxc9NWtwpYauEFkO9_KGf5PORn_j4Iu7TG496yhNmF_E9_0vRXByo8Q_RkmRDOLRoOoFFLO9HWLSIxfNICcAmBrKEDL_pR3dWO1txNh42y_9wJHkbXsQ",
+        "e": "AQAB", "kid": "FAKE-test-key-do-not-use-2", "use": "sig", "alg": "RS256"}]}'
+    headers: *id001
+    status:
+      code: 200
+      message: OK
+version: 1

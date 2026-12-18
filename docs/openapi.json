@@ -794,6 +794,12 @@
         "title": "WordSearchResponse",
         "type": "object"
       }
+    },
+    "securitySchemes": {
+      "HTTPBearer": {
+        "scheme": "bearer",
+        "type": "http"
+      }
     }
   },
   "info": {
@@ -855,6 +861,11 @@
             "description": "The request could not be queued; send it again"
           }
         },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
         "summary": "Delete Version",
         "tags": [
           "ingestion"
@@ -922,6 +933,11 @@
             "description": "The request could not be queued; send it again"
           }
         },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
         "summary": "Index Version",
         "tags": [
           "ingestion"
@@ -978,6 +994,11 @@
             "description": "Validation Error"
           }
         },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
         "summary": "Where words are in one document",
         "tags": [
           "search"
@@ -1037,6 +1058,11 @@
             "description": "The request could not be queued; send it again"
           }
         },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
         "summary": "Delete Doc",
         "tags": [
           "ingestion"
@@ -1093,6 +1119,11 @@
             "description": "The request could not be queued; send it again"
           }
         },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
         "summary": "Index Doc",
         "tags": [
           "ingestion"
@@ -1149,6 +1180,11 @@
             "description": "Validation Error"
           }
         },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
         "summary": "Where words are in one document",
         "tags": [
           "search"
@@ -1310,6 +1346,11 @@
             "description": "Validation Error"
           }
         },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
         "summary": "Search documents by words, or by title",
         "tags": [
           "search"
@@ -1467,6 +1508,11 @@
             "description": "Validation Error"
           }
         },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
         "summary": "Search documents by words, or by title",
         "tags": [
           "search"

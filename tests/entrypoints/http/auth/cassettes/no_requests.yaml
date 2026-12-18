@@ -1,0 +1,5 @@
+# FAKE test fixture: keep in step with ../keys/ and jwks.JWKS_URI.
+# FAKE, test-only JWKS responses from a fake issuer, serving the public halves
+# of the throwaway keys in ../keys/. Do not use anywhere real.
+interactions: []
+version: 1

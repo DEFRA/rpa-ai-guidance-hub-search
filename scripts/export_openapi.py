@@ -26,7 +26,10 @@ def render() -> str:
     app = entrypoint.create_app(
         config.IngestionMode.HTTP, config.AppConfig.model_construct()
     )
-    return json.dumps(app.openapi(), indent=2, sort_keys=True) + "\n"
+    return (
+        json.dumps(entrypoint.openapi_schema(app, auth=True), indent=2, sort_keys=True)
+        + "\n"
+    )
 
 
 def main() -> int:
