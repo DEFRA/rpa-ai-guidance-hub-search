@@ -25,8 +25,8 @@ updates:
     versioning-strategy: increase
 
     allow:
-      # Include direct pyproject.toml updates
-      - dependency-type: direct
+      # Include transitive updates, not only direct pyproject.toml ones
+      - dependency-type: all
 
   # Update GitHub Actions
   - package-ecosystem: github-actions
@@ -39,6 +39,26 @@ updates:
     # Group all GitHub Actions updates into one PR per run
     groups:
       github-actions:
+        patterns:
+          - '*'
+
+    # Schedule run every Monday, local time
+    schedule:
+      interval: weekly
+      time: '10:30'
+      timezone: 'Europe/London'
+
+  # Update Dockerfile base images
+  - package-ecosystem: docker
+    directory: /
+
+    # Wait 7 days after release before raising an update
+    cooldown:
+      default-days: 7
+
+    # Group all base image updates into one PR per run
+    groups:
+      docker:
         patterns:
           - '*'
 
