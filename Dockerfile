@@ -26,7 +26,7 @@ EXPOSE ${PORT} ${PORT_DEBUG}
 
 CMD [ "/home/nonroot/.venv/bin/rpa-ai-guidance-hub-search" ]
 
-FROM defradigital/python-development:2.10.0-python3.14.10 AS production
+FROM defradigital/python:2.10.0-python3.14.10 AS production
 
 ENV PATH="/home/nonroot/.venv/bin:${PATH}"
 ENV LOG_CONFIG="logging.json"
