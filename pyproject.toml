@@ -6,17 +6,17 @@ readme = "README.md"
 requires-python = ">=3.14"
 dependencies = [
     "aws-embedded-metrics==3.5.0",
-    "boto3==1.44.21",
+    "boto3==1.45.1",
     "chonkie==1.7.0",
     "ecs-logging==2.3.0",
-    "fastapi==0.166.0",
+    "fastapi==0.168.1",
     "httpx2==2.18.1",
     "pydantic-settings==2.16.4",
     "pyjwt==2.15.1",
-    "pymongo[aws,encryption,snappy,zstd]==4.20.2",
+    "pymongo[aws,encryption,snappy,zstd]==4.20.3",
     "rapidfuzz==3.14.7",
     "tantivy==0.27.0",
-    "uvicorn==0.56.0",
+    "uvicorn==0.58.0",
 ]
 
 [dependency-groups]
@@ -32,12 +32,12 @@ dev = [
     "pytest-asyncio==1.5.0",
     "pytest-cov==7.1.0",
     "pytest-mock==3.17.0",
-    "pyyaml==6.0.4",
-    "ruff==0.17.6",
+    "pyyaml==6.0.5",
+    "ruff==0.17.7",
     "taskipy==1.14.1",
     "testcontainers==4.15.0",
     "types-boto3[s3,sqs]==1.44.21",
-    "types-pyyaml==6.0.12.20261206",
+    "types-pyyaml==6.0.12.20261215",
     "vcrpy==9.4.2",
 ]
 
