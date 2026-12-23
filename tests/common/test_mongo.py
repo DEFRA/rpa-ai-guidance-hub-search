@@ -78,3 +78,15 @@ async def test_get_db(mocker):
     result2 = await mongo.get_db(mock_client, config)
     assert result2 == mock_db
     assert mock_client.get_database.call_count == 1
+
+
+async def test_check_connection_logs_only_the_ok_value(mocker, caplog):
+    database = mocker.Mock()
+    database.command = mocker.AsyncMock(
+        return_value={"ok": 1.0, "operationTime": "op-time", "$clusterTime": "cluster"}
+    )
+
+    with caplog.at_level("INFO", logger="app.common.mongo"):
+        await mongo.check_connection(database)
+
+    assert caplog.messages == ["MongoDB PING ok=1.0"]
