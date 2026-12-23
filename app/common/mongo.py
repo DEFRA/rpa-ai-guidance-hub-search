@@ -55,4 +55,4 @@ async def check_connection(
     database: pymongo.asynchronous.database.AsyncDatabase,
 ) -> None:
     response = await database.command("ping")
-    logger.info("MongoDB PING %s", response)
+    logger.info("MongoDB PING ok=%s", response["ok"])
